@@ -9,7 +9,7 @@ Defines the product requirements and implementation direction for the One Piece 
 Documents the current repository structure and the role of the main files. It exists to help future contributors and coding agents orient themselves quickly.
 
 ### [package.json](C:/Users/natha/one-piece-binder/package.json)
-Defines the workspace-level scripts and provides a single entry point for running the Next.js frontend and the active Python backend service in `backend`.
+Run `npm run dev` from the repository root to start both services. It runs `python main.py` using `backend/venv` and `npm run dev` from `frontend`. Install the backend requirements into the virtual environment and the frontend dependencies before the first run. Press Ctrl+C to stop both services.
 
 ## AI Indexing Project
 
