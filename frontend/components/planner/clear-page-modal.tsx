@@ -1,5 +1,8 @@
 "use client";
 
+import { useEffect } from "react";
+import { X } from "@phosphor-icons/react";
+
 type ClearPageModalProps = {
   open: boolean;
   onCancel: () => void;
@@ -7,6 +10,21 @@ type ClearPageModalProps = {
 };
 
 export function ClearPageModal({ open, onCancel, onConfirm }: ClearPageModalProps) {
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onCancel();
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onCancel, open]);
+
   if (!open) {
     return null;
   }
@@ -14,32 +32,44 @@ export function ClearPageModal({ open, onCancel, onConfirm }: ClearPageModalProp
   return (
     <div
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4"
       onClick={onCancel}
       role="dialog"
     >
       <div
-        className="w-full max-w-md rounded-[28px] border border-rose-300/30 bg-slate-950 p-5"
+        className="w-full max-w-md rounded-xl border border-[#313131] bg-[#181818] p-6 shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <h2 className="text-lg font-semibold text-rose-100">Clear this page?</h2>
-        <p className="mt-2 text-sm text-slate-300">
-          This removes all placed cards and Michi art from the current page.
-        </p>
-        <div className="mt-5 flex gap-2">
+        <div className="flex items-start justify-between gap-4">
+          <h2 className="title-2 text-[#F5F5F5]">Clear this page?</h2>
           <button
-            className="flex-1 rounded-full border border-rose-300/50 bg-rose-500/20 px-4 py-2 text-sm text-rose-100"
-            onClick={onConfirm}
+            aria-label="Close"
+            className="ui-focus-ring ui-transition flex h-8 w-8 items-center justify-center rounded-md text-[#A3A3A3] hover:bg-[#272727] hover:text-[#F5F5F5]"
+            onClick={onCancel}
             type="button"
           >
-            Yes, clear page
+            <X size={16} weight="bold" />
           </button>
+        </div>
+
+        <p className="mt-2 body-6 text-[#A3A3A3]">
+          This removes all placed cards and Michi art from the current page.
+        </p>
+
+        <div className="mt-6 flex justify-end gap-2">
           <button
-            className="rounded-full border border-white/10 px-4 py-2 text-sm text-slate-200"
+            className="ui-focus-ring ui-transition flex h-8 items-center justify-center rounded-md border border-[#313131] bg-[#1F1F1F] px-3 button-sm text-[#F5F5F5] hover:bg-[#272727] active:scale-[0.98]"
             onClick={onCancel}
             type="button"
           >
             Cancel
+          </button>
+          <button
+            className="ui-focus-ring ui-transition flex h-8 items-center justify-center rounded-md bg-rose-600 px-3 button-sm text-white hover:bg-rose-500 active:scale-[0.98]"
+            onClick={onConfirm}
+            type="button"
+          >
+            Clear page
           </button>
         </div>
       </div>

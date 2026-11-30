@@ -50,7 +50,7 @@ export function resizePageForTemplate(
             if (!targetSlot) {
                 return {
                     canApply: false,
-                    reason: "Current cards and Michi art cannot fit this template.",
+                    reason: "Current cards and Michi art cannot fit this grid size.",
                     page,
                     occupiedSlots,
                 };
@@ -71,7 +71,7 @@ export function resizePageForTemplate(
         if (!targetOrigin) {
             return {
                 canApply: false,
-                reason: "A Michi art region cannot fit in this template.",
+                reason: "A Michi art region cannot fit in this grid size.",
                 page,
                 occupiedSlots,
             };

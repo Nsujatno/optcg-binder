@@ -1,19 +1,20 @@
 "use client";
 
-import { useState } from "react";
-import { PlannerActionRail } from "@/components/planner/action-rail";
+import { useMemo, useState } from "react";
 import { ClearPageModal } from "@/components/planner/clear-page-modal";
 import { CropModal } from "@/components/planner/crop-modal";
 import { DownloadModal } from "@/components/planner/download-modal";
 import { InspectorSidebar } from "@/components/planner/inspector-sidebar";
-import { LayoutStyleSidebar } from "@/components/planner/layout-style-sidebar";
+import { PagesPanel } from "@/components/planner/pages-panel";
 import { PlannerCanvas } from "@/components/planner/planner-canvas";
-import { PlannerHeader } from "@/components/planner/planner-header";
+import { PlannerToolbar, type CanvasZoomMode } from "@/components/planner/planner-toolbar";
 import { SetCardsModal } from "@/components/planner/set-cards-modal";
+import { SmallScreenNotice } from "@/components/planner/small-screen-notice";
 import { ToastStack } from "@/components/planner/toast-stack";
 import { usePlannerState } from "@/hooks/use-planner-state";
 import { useToast } from "@/hooks/use-toast";
 import { downloadBinderImages, type DownloadScope } from "@/lib/binder-export";
+import { matchesCardPlacementId } from "@/lib/planner";
 
 export function PlannerApp() {
   const { toasts, showToast, dismissToast } = useToast();
@@ -21,6 +22,23 @@ export function PlannerApp() {
   const [downloadModalOpen, setDownloadModalOpen] = useState(false);
   const [clearPageModalOpen, setClearPageModalOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [zoomMode, setZoomMode] = useState<CanvasZoomMode>("fit");
+
+  const totalPages = planner.activeLayout?.pages.length ?? 0;
+  const hasOpenModal = Boolean(
+    planner.modalOpen || planner.cropDraft || downloadModalOpen || clearPageModalOpen,
+  );
+
+  const activePageTotal = useMemo(
+    () =>
+      Object.values(planner.activePage?.placements ?? {}).reduce((total, placedCardId) => {
+        const placedCard = planner.resolvedCardPool.find((card) =>
+          matchesCardPlacementId(card, placedCardId),
+        );
+        return total + (placedCard?.marketPrice ?? 0);
+      }, 0),
+    [planner.activePage?.placements, planner.resolvedCardPool],
+  );
 
   async function handleDownload(scope: DownloadScope) {
     setDownloading(true);
@@ -44,89 +62,103 @@ export function PlannerApp() {
   }
 
   return (
-    <div
-      className="min-h-screen text-white"
-      style={{ backgroundColor: planner.activeLayout?.theme.binderBackground ?? "#0f172a" }}
-    >
-      <PlannerHeader />
+    <div className="flex h-screen w-full overflow-hidden bg-[#181818] text-[#F5F5F5]">
+      <PagesPanel
+        activeLayout={planner.activeLayout}
+        activeLayoutAssets={planner.activeLayoutAssets}
+        activeLayoutId={planner.activeLayoutId}
+        activePageIndex={planner.activePageIndex}
+        activeTemplate={planner.activeTemplate}
+        addPage={planner.addPage}
+        createNewLayout={planner.createNewLayout}
+        deleteLayout={planner.deleteLayout}
+        deletePage={planner.deletePage}
+        duplicateLayout={planner.duplicateLayout}
+        duplicatePage={planner.duplicatePage}
+        layouts={planner.layouts}
+        renameDraft={planner.renameDraft}
+        renameLayout={planner.renameLayout}
+        resolvedCardPool={planner.resolvedCardPool}
+        setActiveLayoutId={planner.setActiveLayoutId}
+        setActivePageIndex={planner.setActivePageIndex}
+        setRenameDraft={planner.setRenameDraft}
+        setSelectedRegionId={planner.setSelectedRegionId}
+        setSelectedSlotId={planner.setSelectedSlotId}
+      />
 
-      <div className="mx-auto flex max-w-[1700px] flex-col gap-4 px-4 py-4 lg:px-6">
-        <div className="grid flex-1 gap-4 xl:grid-cols-[80px_minmax(0,1fr)_360px]">
-          <PlannerActionRail
-            exportLayouts={planner.exportLayouts}
-            openAddCard={planner.openBulkCatalogModal}
-            openClearPage={() => setClearPageModalOpen(true)}
-            openDownload={() => setDownloadModalOpen(true)}
-            triggerImport={() => planner.importInputRef.current?.click()}
-          />
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <PlannerToolbar
+          activePageIndex={planner.activePageIndex}
+          activePageTotal={activePageTotal}
+          activeTemplate={planner.activeTemplate}
+          activeTemplateId={planner.activeLayout?.templateId ?? "3x3"}
+          exportLayouts={planner.exportLayouts}
+          goToNextPage={() =>
+            planner.setActivePageIndex((index) => Math.min(Math.max(0, totalPages - 1), index + 1))
+          }
+          goToPreviousPage={() =>
+            planner.setActivePageIndex((index) => Math.max(0, index - 1))
+          }
+          openAddCards={planner.openBulkCatalogModal}
+          openClearPage={() => setClearPageModalOpen(true)}
+          openDownload={() => setDownloadModalOpen(true)}
+          setTemplate={planner.setTemplate}
+          setZoomMode={setZoomMode}
+          templateValidationById={planner.templateValidationById}
+          totalPages={totalPages}
+          triggerImport={() => planner.importInputRef.current?.click()}
+          zoomMode={zoomMode}
+        />
 
-          <PlannerCanvas
-            activeLayout={planner.activeLayout}
-            activeTemplate={planner.activeTemplate}
-            activePage={planner.activePage}
-            activePageIndex={planner.activePageIndex}
-            activeLayoutAssets={planner.activeLayoutAssets}
-            selectedRegionId={planner.selectedRegionId}
-            setSelectedRegionId={planner.setSelectedRegionId}
-            setSelectedSlotId={planner.setSelectedSlotId}
-            setActivePageIndex={planner.setActivePageIndex}
-            uploadInputRef={planner.uploadInputRef}
-            handleUploadImage={planner.handleUploadImage}
-            deleteRegionById={planner.deleteRegionById}
-            editRegionById={planner.editRegionById}
-            openSingleSlotCatalogModal={planner.openSingleSlotCatalogModal}
-            clearSelectedSlot={planner.clearSelectedSlot}
-            clearSlotById={planner.clearSlotById}
-            resolvedCardPool={planner.resolvedCardPool}
-            occupiedByArt={planner.occupiedByArt}
-            selectedSlotId={planner.selectedSlotId}
-            handleCardDrop={planner.handleCardDrop}
-            handleArtRegionDrop={planner.handleArtRegionDrop}
-          />
-
-          <div className="flex flex-col gap-4">
-            <LayoutStyleSidebar
-              layouts={planner.layouts}
-              activeLayoutId={planner.activeLayoutId}
-              setActiveLayoutId={planner.setActiveLayoutId}
-              activeLayout={planner.activeLayout}
-              activeTemplate={planner.activeTemplate}
-              activePageIndex={planner.activePageIndex}
-              setActivePageIndex={planner.setActivePageIndex}
-              renameDraft={planner.renameDraft}
-              setRenameDraft={planner.setRenameDraft}
-              renameLayout={planner.renameLayout}
-              deleteLayout={planner.deleteLayout}
-              createNewLayout={planner.createNewLayout}
-              duplicateLayout={planner.duplicateLayout}
-              setTemplate={planner.setTemplate}
-              addPage={planner.addPage}
-              duplicatePage={planner.duplicatePage}
-              setSelectedRegionId={planner.setSelectedRegionId}
-              templateValidationById={planner.templateValidationById}
-              updateTheme={planner.updateTheme}
-            />
-
-            {planner.selectedCard || planner.selectedRegion || planner.selectedSlotId ? (
-              <InspectorSidebar
-                selectedSlotId={planner.selectedSlotId}
-                selectedCard={planner.selectedCard}
-                selectedRegion={planner.selectedRegion}
-                editSelectedRegion={planner.editSelectedRegion}
-                deleteSelectedRegion={planner.deleteSelectedRegion}
-                recommendationFeatureEligible={planner.recommendationFeatureEligible}
-                recommendationPanelOpen={planner.recommendationPanelOpen}
-                recommendationLoading={planner.recommendationLoading}
-                recommendationEmptyState={planner.recommendationEmptyState}
-                recommendations={planner.recommendations}
-                openRecommendations={planner.openRecommendations}
-                closeRecommendations={planner.closeRecommendations}
-                applyRecommendation={planner.applyRecommendation}
-              />
-            ) : null}
-          </div>
-        </div>
+        <PlannerCanvas
+          activeLayout={planner.activeLayout}
+          activeTemplate={planner.activeTemplate}
+          activePage={planner.activePage}
+          activeLayoutAssets={planner.activeLayoutAssets}
+          selectedRegionId={planner.selectedRegionId}
+          setSelectedRegionId={planner.setSelectedRegionId}
+          setSelectedSlotId={planner.setSelectedSlotId}
+          uploadInputRef={planner.uploadInputRef}
+          handleUploadImage={planner.handleUploadImage}
+          deleteRegionById={planner.deleteRegionById}
+          openSingleSlotCatalogModal={planner.openSingleSlotCatalogModal}
+          recommendationPageEligible={planner.recommendationPageEligible}
+          openRecommendations={planner.openRecommendations}
+          clearSlotById={planner.clearSlotById}
+          resolvedCardPool={planner.resolvedCardPool}
+          occupiedByArt={planner.occupiedByArt}
+          selectedSlotId={planner.selectedSlotId}
+          handleCardDrop={planner.handleCardDrop}
+          handleArtRegionDrop={planner.handleArtRegionDrop}
+          zoomMode={zoomMode}
+        />
       </div>
+
+      <InspectorSidebar
+        activeLayout={planner.activeLayout}
+        activeLayoutAssets={planner.activeLayoutAssets}
+        applyRecommendation={planner.applyRecommendation}
+        clearSelectedSlot={planner.clearSelectedSlot}
+        closeRecommendations={planner.closeRecommendations}
+        currentSlotPosition={planner.currentSlotPosition}
+        deleteSelectedRegion={planner.deleteSelectedRegion}
+        editSelectedRegion={planner.editSelectedRegion}
+        hasOpenModal={hasOpenModal}
+        onTriggerUploadArt={() => planner.uploadInputRef.current?.click()}
+        openRecommendations={planner.openRecommendations}
+        openSingleSlotCatalogModal={planner.openSingleSlotCatalogModal}
+        recommendationEmptyState={planner.recommendationEmptyState}
+        recommendationFeatureEligible={planner.recommendationFeatureEligible}
+        recommendationLoading={planner.recommendationLoading}
+        recommendationPanelOpen={planner.recommendationPanelOpen}
+        recommendations={planner.recommendations}
+        selectedCard={planner.selectedCard}
+        selectedRegion={planner.selectedRegion}
+        selectedSlotId={planner.selectedSlotId}
+        setSelectedRegionId={planner.setSelectedRegionId}
+        setSelectedSlotId={planner.setSelectedSlotId}
+        updateTheme={planner.updateTheme}
+      />
 
       <CropModal
         cropDraft={planner.cropDraft}
@@ -178,6 +210,7 @@ export function PlannerApp() {
         open={downloadModalOpen}
       />
       <ToastStack toasts={toasts} dismissToast={dismissToast} />
+      <SmallScreenNotice />
       <input
         ref={planner.importInputRef}
         className="hidden"
@@ -185,11 +218,6 @@ export function PlannerApp() {
         onChange={planner.importLayouts}
         type="file"
       />
-
-      <footer className="mx-auto w-full max-w-[1700px] px-4 pb-6 text-center text-xs text-slate-400 lg:px-6">
-        Card art and One Piece-related assets belong to Eiichiro Oda, Bandai, Shonen Jump, and
-        Viz Media. Special thanks to domoslime for the API support.
-      </footer>
     </div>
   );
 }

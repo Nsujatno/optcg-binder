@@ -1,3 +1,4 @@
+import { X } from "@phosphor-icons/react";
 import { ArtImage } from "@/components/planner/art-image";
 import type { PlannerState } from "@/hooks/use-planner-state";
 import { getRegionBoxSize, slotKey } from "@/lib/planner";
@@ -12,6 +13,7 @@ type PlannerCanvasArtLayerProps = Pick<
   | "setSelectedSlotId"
   | "deleteRegionById"
 > & {
+  slotRadius?: number;
   startDraggingCursor: () => void;
   stopDraggingCursor: () => void;
 };
@@ -24,6 +26,7 @@ export function PlannerCanvasArtLayer({
   setSelectedRegionId,
   setSelectedSlotId,
   deleteRegionById,
+  slotRadius = 15,
   startDraggingCursor,
   stopDraggingCursor,
 }: PlannerCanvasArtLayerProps) {
@@ -34,26 +37,29 @@ export function PlannerCanvasArtLayer({
     }
 
     const box = getRegionBoxSize(region.rowSpan, region.colSpan);
+    const isSelected = selectedRegionId === region.id;
 
     return (
       <div
         key={region.id}
-        className={`group relative overflow-hidden rounded-[24px] border border-white/25 ${
-          selectedRegionId === region.id ? "ring-2 ring-cyan-300" : "ring-0"
+        className={`group relative overflow-hidden border border-white/20 ${
+          isSelected ? "ring-2 ring-[#F5F5F5]" : "ring-0"
         }`}
         style={{
+          borderRadius: `${slotRadius}px`,
           gridColumn: `${region.originCol + 1} / span ${region.colSpan}`,
           gridRow: `${region.originRow + 1} / span ${region.rowSpan}`,
           zIndex: 50,
         }}
       >
         <button
-          className="absolute inset-0"
+          aria-label={`Select Michi art (${region.colSpan} by ${region.rowSpan})`}
+          className="ui-focus-ring absolute inset-0 cursor-grab active:cursor-grabbing"
           draggable
           onClick={(event) => {
             event.stopPropagation();
             const regionSlotId = slotKey(region.originRow, region.originCol);
-            if (selectedSlotId === regionSlotId && selectedRegionId === region.id) {
+            if (selectedSlotId === regionSlotId && isSelected) {
               setSelectedSlotId(null);
               setSelectedRegionId(null);
               return;
@@ -71,25 +77,25 @@ export function PlannerCanvasArtLayer({
           type="button"
         >
           <ArtImage asset={asset} boxH={box.height} boxW={box.width} transform={region} />
-          <div className="absolute inset-0 bg-black/5 group-hover:bg-black/0" />
-          {selectedRegionId === region.id ? (
-            <div className="absolute left-3 top-3 rounded-full bg-black/60 px-2 py-1 text-[11px] uppercase tracking-[0.18em] text-white">
-              {region.colSpan} x {region.rowSpan}
+          <div className="ui-transition absolute inset-0 bg-black/5 group-hover:bg-black/0" />
+          {isSelected ? (
+            <div className="absolute left-2 top-2 rounded-md border border-[#313131] bg-[#181818]/90 px-2 py-1 caption-4 tabular-nums text-[#F5F5F5]">
+              {region.colSpan} × {region.rowSpan}
             </div>
           ) : null}
         </button>
 
-        {selectedRegionId === region.id ? (
+        {isSelected ? (
           <button
             aria-label="Remove Michi art"
-            className="absolute top-2 right-2 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-slate-950/80 text-white transition hover:border-rose-300/60 hover:bg-rose-500/30"
+            className="ui-focus-ring ui-transition absolute top-2 right-2 z-20 flex h-7 w-7 items-center justify-center rounded-md border border-[#313131] bg-[#181818]/90 text-[#F5F5F5] hover:border-rose-400/60 hover:bg-rose-600 hover:text-white active:scale-[0.98]"
             onClick={(event) => {
               event.stopPropagation();
               deleteRegionById(region.id);
             }}
             type="button"
           >
-            x
+            <X size={14} weight="bold" />
           </button>
         ) : null}
       </div>

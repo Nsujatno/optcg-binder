@@ -76,13 +76,12 @@ export function useSlotRecommendations({
     () => buildPlacementRecords(activePage, resolvedCardPool),
     [activePage, resolvedCardPool],
   );
-  const featureEligible = Boolean(
-    selectedSlotId &&
-      !selectedCard &&
-      activeTemplate.rows >= 2 &&
+  const pageEligible = Boolean(
+    activeTemplate.rows >= 2 &&
       activeTemplate.cols >= 2 &&
       placementRecords.length >= 1,
   );
+  const featureEligible = Boolean(selectedSlotId && !selectedCard && pageEligible);
   const panelVisible = Boolean(
     panelOpen &&
       featureEligible &&
@@ -90,12 +89,13 @@ export function useSlotRecommendations({
       requestedSlotId === selectedSlotId,
   );
 
-  async function openRecommendations() {
-    if (!selectedSlotId || !featureEligible) {
+  async function openRecommendations(targetSlotId?: string) {
+    const slotId = typeof targetSlotId === "string" ? targetSlotId : selectedSlotId;
+    if (!slotId || !pageEligible || activePage?.placements[slotId]) {
       return;
     }
 
-    setRequestedSlotId(selectedSlotId);
+    setRequestedSlotId(slotId);
     setLoading(true);
     setPanelOpen(true);
     setRecommendations([]);
@@ -103,7 +103,7 @@ export function useSlotRecommendations({
 
     try {
       const payload = await getSlotRecommendationsClient({
-        selectedSlotId,
+        selectedSlotId: slotId,
         templateId: activeTemplate.id,
         placements: placementRecords,
       });
@@ -170,6 +170,7 @@ export function useSlotRecommendations({
     recommendationLoading: loading,
     recommendationEmptyState: emptyState,
     recommendations,
+    recommendationPageEligible: pageEligible,
     recommendationFeatureEligible: featureEligible,
     openRecommendations,
     closeRecommendations: () => {

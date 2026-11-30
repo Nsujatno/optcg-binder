@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect } from "react";
+import { DownloadSimple, X } from "@phosphor-icons/react";
 import type { DownloadScope } from "@/lib/binder-export";
 
 type DownloadModalProps = {
@@ -37,45 +39,78 @@ export function DownloadModal({
   onClose,
   onDownload,
 }: DownloadModalProps) {
+  useEffect(() => {
+    if (!open || downloading) {
+      return;
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [downloading, onClose, open]);
+
   if (!open) {
     return null;
   }
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur"
+      aria-modal="true"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4"
       onClick={downloading ? undefined : onClose}
+      role="dialog"
     >
       <div
-        className="w-full max-w-xl rounded-[28px] border border-white/10 bg-slate-950 p-5 shadow-[0_24px_80px_rgba(2,6,23,0.55)]"
+        className="w-full max-w-lg rounded-xl border border-[#313131] bg-[#181818] p-6 shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <h3 className="text-lg font-semibold">Download pages</h3>
-        <p className="mt-1 text-sm text-slate-400">
-          Choose which binder pages to export. Each page downloads as a PNG image.
-        </p>
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="title-2 text-[#F5F5F5]">Download pages</h2>
+            <p className="mt-1 body-6 text-[#A3A3A3]">
+              Choose which binder pages to export. Each page downloads as a PNG image.
+            </p>
+          </div>
+          <button
+            aria-label="Close"
+            className="ui-focus-ring ui-transition flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#A3A3A3] hover:bg-[#272727] hover:text-[#F5F5F5] disabled:cursor-not-allowed disabled:opacity-45"
+            disabled={downloading}
+            onClick={onClose}
+            type="button"
+          >
+            <X size={16} weight="bold" />
+          </button>
+        </div>
 
-        <div className="mt-4 space-y-3">
+        <div className="mt-4 space-y-2">
           {downloadOptions.map((option) => (
             <button
               key={option.scope}
-              className="w-full rounded-[22px] border border-white/10 bg-white/[0.04] px-4 py-4 text-left transition hover:border-white/20 hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-50"
+              className="ui-focus-ring ui-transition flex w-full items-center justify-between gap-4 rounded-lg border border-[#313131] bg-[#1F1F1F] p-4 text-left hover:border-[#525252] hover:bg-[#272727] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
               disabled={downloading}
               onClick={() => onDownload(option.scope)}
               type="button"
             >
-              <div className="text-sm font-medium text-white">{option.label}</div>
-              <div className="mt-1 text-sm text-slate-400">{option.description}</div>
+              <div>
+                <div className="body-4 text-[#F5F5F5]">{option.label}</div>
+                <div className="mt-1 caption-2 text-[#A3A3A3]">{option.description}</div>
+              </div>
+              <DownloadSimple className="shrink-0 text-[#A3A3A3]" size={18} />
             </button>
           ))}
         </div>
 
-        <div className="mt-4 flex items-center justify-between gap-3">
-          <p className="text-xs text-slate-500">
+        <div className="mt-6 flex items-center justify-between gap-4">
+          <p className="caption-5 text-[#737373]">
             Remote card hosts must allow browser image export or the download can fail.
           </p>
           <button
-            className="rounded-full border border-white/10 px-4 py-2 text-sm transition hover:border-white/20 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+            className="ui-focus-ring ui-transition flex h-8 shrink-0 items-center justify-center rounded-md border border-[#313131] bg-[#1F1F1F] px-3 button-sm text-[#F5F5F5] hover:bg-[#272727] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
             disabled={downloading}
             onClick={onClose}
             type="button"

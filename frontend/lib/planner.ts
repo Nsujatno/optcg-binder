@@ -78,8 +78,8 @@ export type SetGroup = {
 };
 
 const SET_CATEGORY_ORDER: { category: string; label: string }[] = [
-    { category: "booster", label: "Booster Sets" },
-    { category: "starter", label: "Starter Decks" },
+    { category: "booster", label: "Booster sets" },
+    { category: "starter", label: "Starter decks" },
     { category: "don", label: "DON!!" },
 ];
 
@@ -194,7 +194,7 @@ export function validatePageForTemplate(
             templateCapacity,
             hasTooManyCards,
             hasOutOfBoundsArt,
-            reason: resizeResult.reason ?? "Current cards and Michi art cannot fit this template.",
+            reason: resizeResult.reason ?? "Current cards and Michi art cannot fit this grid size.",
         };
     }
 
@@ -245,7 +245,7 @@ export function validateLayoutForTemplate(
                 ...validation,
                 reason: validation.reason
                     ? `${pagePrefix}${validation.reason}`
-                    : `${pagePrefix}Current cards and Michi art cannot fit this template.`,
+                    : `${pagePrefix}Current cards and Michi art cannot fit this grid size.`,
             };
         }
     }

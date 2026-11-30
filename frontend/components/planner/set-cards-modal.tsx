@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Check, MagnifyingGlass, X } from "@phosphor-icons/react";
 import type { PlannerState } from "@/hooks/use-planner-state";
 import { formatPrice, groupSetsByCategory } from "@/lib/planner";
 
@@ -91,7 +92,7 @@ export function SetCardsModal({
 
   // Scroll back to the top when the shown source/search changes.
   useEffect(() => {
-    scrollContainerRef.current?.scrollTo({ top: 0 });
+    scrollContainerRef.current?.scrollTo?.({ top: 0 });
   }, [selectedSetId]);
 
   // Reveal more cards as the sentinel near the bottom scrolls into view.
@@ -162,86 +163,135 @@ export function SetCardsModal({
     await submitModalSearch(modalSearch);
   }
 
+  const searchQueryLabel = selectedSetId.startsWith("name-search:")
+    ? `Search: "${selectedSetId.slice("name-search:".length)}"`
+    : null;
+
   return (
     <div
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4"
       onClick={closeSetModal}
       role="dialog"
     >
       <div
-        className="flex max-h-[92vh] w-full max-w-[96rem] flex-col rounded-[32px] border border-white/10 bg-slate-950 px-5 py-4"
+        className="flex max-h-[90vh] w-full max-w-[90rem] flex-col overflow-hidden rounded-xl border border-[#313131] bg-[#181818] shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="mb-3 flex items-start justify-between gap-4">
+        <div className="flex items-start justify-between gap-4 border-b border-[#313131] px-6 py-4">
           <div>
-            <h2 className="mt-1 text-xl font-semibold text-white">
+            <h2 className="title-1 text-[#F5F5F5]">
               {catalogMode === "bulk" ? "Add cards to page" : "Pick a card for this slot"}
             </h2>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 caption-2 text-[#A3A3A3]">
               {catalogMode === "bulk"
-                ? `Select up to ${remainingPageCapacity} cards, then confirm.`
-                : "Click one card to place it immediately."}
+                ? `Select up to ${remainingPageCapacity} card${remainingPageCapacity === 1 ? "" : "s"}, then confirm.`
+                : "Click a card to place it immediately."}
             </p>
           </div>
           <button
-            className="rounded-full border border-white/10 px-3 py-1.5 text-xs text-slate-200 transition hover:bg-white/5"
+            aria-label="Close"
+            className="ui-focus-ring ui-transition flex h-8 w-8 items-center justify-center rounded-md text-[#A3A3A3] hover:bg-[#272727] hover:text-[#F5F5F5]"
             onClick={closeSetModal}
             type="button"
           >
-            Close
+            <X size={16} weight="bold" />
           </button>
         </div>
 
-        <form className="mb-3" onSubmit={handleSearchSubmit}>
-          <input
-            className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm outline-none placeholder:text-slate-500"
-            onChange={(event) => setModalSearch(event.target.value)}
-            placeholder="Search cards by name and press Enter..."
-            value={modalSearch}
-          />
+        <form
+          className="flex items-center gap-2 border-b border-[#313131] px-6 py-3"
+          onSubmit={handleSearchSubmit}
+        >
+          <div className="relative flex-1">
+            <MagnifyingGlass
+              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[#A3A3A3]"
+              size={16}
+            />
+            <input
+              aria-label="Search cards by name"
+              className="ui-focus-ring h-9 w-full rounded-md border border-[#313131] bg-[#1F1F1F] pr-3 pl-9 body-6 text-[#F5F5F5] placeholder:text-[#737373]"
+              onChange={(event) => setModalSearch(event.target.value)}
+              placeholder="Search cards by name"
+              value={modalSearch}
+            />
+          </div>
+          <button
+            className="ui-focus-ring ui-transition flex h-9 shrink-0 items-center gap-2 rounded-md border border-[#313131] bg-[#1F1F1F] px-4 button-sm text-[#F5F5F5] hover:bg-[#272727] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+            disabled={!modalSearch.trim()}
+            type="submit"
+          >
+            <MagnifyingGlass size={15} weight="bold" />
+            <span>Search</span>
+          </button>
         </form>
 
-        <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[280px_minmax(0,1fr)]">
-          <aside className="planner-scrollbar space-y-3 overflow-y-auto rounded-2xl border border-white/10 bg-white/5 p-2">
+        <div className="grid min-h-0 flex-1 lg:grid-cols-[260px_minmax(0,1fr)]">
+          <aside className="planner-scrollbar space-y-4 overflow-y-auto border-r border-[#313131] bg-[#181818] p-3">
             {groupSetsByCategory(sets).map((group) => (
-              <div key={group.category} className="space-y-2">
-                <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-                  {group.label}
-                </p>
-                {group.sets.map((set) => (
-                  <button
-                    key={set.id}
-                    className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm transition ${
-                      selectedSetId === set.id
-                        ? "border-cyan-300 bg-cyan-300/10 text-white"
-                        : "border-white/10 bg-white/5 text-slate-300"
-                    }`}
-                    onClick={() => void selectModalSet(set.id)}
-                    type="button"
-                  >
-                    <span className="shrink-0 text-xs uppercase tracking-[0.18em] text-slate-400">
-                      {set.code}
-                    </span>
-                    <span className="truncate">{set.name}</span>
-                  </button>
-                ))}
+              <div key={group.category} className="space-y-1">
+                <p className="px-2 py-1 caption-4 text-[#A3A3A3]">{group.label}</p>
+                {group.sets.map((set) => {
+                  const isActive = selectedSetId === set.id;
+
+                  return (
+                    <button
+                      key={set.id}
+                      className={`ui-focus-ring ui-transition flex w-full items-center gap-2 rounded-md px-2 py-2 text-left body-5 ${
+                        isActive
+                          ? "bg-[#272727] text-[#F5F5F5]"
+                          : "text-[#A3A3A3] hover:bg-[#1F1F1F] hover:text-[#F5F5F5]"
+                      }`}
+                      onClick={() => void selectModalSet(set.id)}
+                      type="button"
+                    >
+                      <span className="shrink-0 font-mono caption-4 text-[#737373]">
+                        {set.code}
+                      </span>
+                      <span className="truncate">{set.name}</span>
+                    </button>
+                  );
+                })}
               </div>
             ))}
           </aside>
 
-          <div className="planner-scrollbar min-h-0 overflow-y-auto pr-1" ref={scrollContainerRef}>
+          <div
+            className="planner-scrollbar min-h-0 overflow-y-auto bg-[#131209] p-4"
+            ref={scrollContainerRef}
+          >
             {!selectedSetId ? (
-              <div className="rounded-3xl border border-white/10 bg-white/5 px-6 py-12 text-center text-sm text-slate-300">
-                Choose a set or search for a card name to load catalog results.
+              <div className="flex h-full min-h-[280px] flex-col items-center justify-center rounded-lg border border-[#313131] bg-[#181818] px-6 py-12 text-center">
+                <p className="title-4 text-[#F5F5F5]">Choose a set or search for a card</p>
+                <p className="mt-1 caption-2 text-[#A3A3A3]">
+                  Pick a set on the left or search by card name above.
+                </p>
               </div>
             ) : cardLoading ? (
-              <div className="rounded-3xl border border-white/10 bg-white/5 px-6 py-12 text-center text-sm text-slate-300">
-                Loading cards...
+              <div
+                aria-label="Loading cards"
+                className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+              >
+                {Array.from({ length: 8 }).map((_, index) => (
+                  <div
+                    key={index}
+                    className="rounded-lg border border-[#313131] bg-[#181818] p-2"
+                  >
+                    <div className="aspect-[206/288] w-full animate-pulse rounded bg-[#272727]" />
+                    <div className="mt-3 space-y-2 px-1">
+                      <div className="h-4 w-3/4 animate-pulse rounded bg-[#272727]" />
+                      <div className="h-3 w-1/2 animate-pulse rounded bg-[#272727]" />
+                      <div className="h-3 w-1/3 animate-pulse rounded bg-[#272727]" />
+                    </div>
+                  </div>
+                ))}
               </div>
             ) : filteredCards.length === 0 ? (
-              <div className="rounded-3xl border border-white/10 bg-white/5 px-6 py-12 text-center text-sm text-slate-300">
-                No cards found.
+              <div className="flex h-full min-h-[280px] flex-col items-center justify-center rounded-lg border border-[#313131] bg-[#181818] px-6 py-12 text-center">
+                <p className="title-4 text-[#F5F5F5]">No cards found</p>
+                <p className="mt-1 caption-2 text-[#A3A3A3]">
+                  Try another search term or pick a different set.
+                </p>
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -249,15 +299,22 @@ export function SetCardsModal({
                   const isSelected = selectedCardIdSet.has(card.id);
                   const isPlaced = placedCardIds.has(card.id);
                   const atSelectionLimit =
-                    !isSelected && selectedCardIds.length >= remainingPageCapacity;
+                    catalogMode === "bulk" &&
+                    !isSelected &&
+                    selectedCardIds.length >= remainingPageCapacity;
 
                   return (
                     <button
                       key={card.id}
-                      className={`rounded-[24px] border p-3 text-left transition ${
-                        isSelected ? "border-cyan-300 bg-cyan-300/10" : "border-white/10 bg-white/5"
+                      aria-pressed={catalogMode === "bulk" ? isSelected : undefined}
+                      className={`ui-focus-ring ui-transition relative rounded-lg border p-2 text-left ${
+                        isSelected
+                          ? "border-[#F5F5F5] bg-[#272727]"
+                          : "border-[#313131] bg-[#181818] hover:border-[#525252] hover:bg-[#1F1F1F]"
                       } ${
-                        isPlaced || atSelectionLimit ? "cursor-not-allowed opacity-45" : "hover:border-white/25"
+                        isPlaced || atSelectionLimit
+                          ? "cursor-not-allowed opacity-45 hover:border-[#313131] hover:bg-[#181818]"
+                          : ""
                       }`}
                       disabled={isPlaced}
                       onClick={() => {
@@ -270,27 +327,42 @@ export function SetCardsModal({
                       }}
                       type="button"
                     >
+                      {isSelected ? (
+                        <span
+                          aria-label="Selected"
+                          className="absolute top-3 right-3 z-10 flex h-6 w-6 items-center justify-center rounded-md bg-[#FFFFFF] text-[#000000] shadow"
+                        >
+                          <Check size={14} weight="bold" />
+                        </span>
+                      ) : null}
+
+                      {isPlaced ? (
+                        <span className="absolute top-3 right-3 z-10 rounded-md border border-[#313131] bg-[#181818]/90 px-2 py-0.5 caption-4 text-[#A3A3A3]">
+                          On page
+                        </span>
+                      ) : null}
+
                       <img
                         alt={card.name}
-                        className="aspect-[206/288] w-full rounded-2xl bg-slate-900/70 object-contain"
+                        className="aspect-[206/288] w-full rounded bg-[#1F1F1F] object-contain"
                         loading="lazy"
                         src={card.imageUrl}
                       />
-                      <div className="mt-3">
-                        <p className="truncate text-sm font-semibold text-white">{card.name}</p>
-                        <p className="mt-1 text-xs text-slate-400">
+                      <div className="mt-2 px-1">
+                        <p className="truncate body-4 text-[#F5F5F5]">{card.name}</p>
+                        <p className="mt-1 caption-5 text-[#A3A3A3]">
                           {card.cardSetId} · {card.rarity}
                         </p>
-                        <span className="mt-2 inline-block rounded-full bg-emerald-400/15 px-2 py-1 text-[11px] text-emerald-200">
+                        <p className="mt-1 body-5 tabular-nums text-emerald-400">
                           {formatPrice(card.marketPrice)}
-                        </span>
+                        </p>
                       </div>
                     </button>
                   );
                 })}
                 {hasMoreCards ? (
                   <div
-                    className="col-span-full py-4 text-center text-xs text-slate-500"
+                    className="col-span-full py-4 text-center caption-5 text-[#737373]"
                     ref={sentinelRef}
                   >
                     Loading more cards...
@@ -302,18 +374,39 @@ export function SetCardsModal({
         </div>
 
         {catalogMode === "bulk" ? (
-          <div className="mt-3 flex items-center justify-between gap-3 border-t border-white/10 pt-3">
-            <p className="text-xs text-slate-400">
-              {selectedSet ? `${selectedSet.code} · ${selectedSet.name}` : "No source selected"}
-            </p>
-            <button
-              className="rounded-full bg-cyan-300 px-4 py-2 text-xs font-semibold text-slate-950 transition disabled:cursor-not-allowed disabled:opacity-50"
-              disabled={!selectedCardIds.length}
-              onClick={handleConfirm}
-              type="button"
-            >
-              {selectedCardIds.length ? `Add ${selectedCardIds.length} cards` : "Add cards"}
-            </button>
+          <div className="sticky bottom-0 flex items-center justify-between gap-4 border-t border-[#313131] bg-[#181818] px-6 py-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="body-5 tabular-nums text-[#F5F5F5]">
+                {selectedCardIds.length} of {remainingPageCapacity} selected
+              </span>
+              {selectedSet || searchQueryLabel ? (
+                <>
+                  <span aria-hidden="true" className="h-4 w-px bg-[#313131]" />
+                  <p className="truncate caption-2 text-[#A3A3A3]">
+                    {selectedSet ? `${selectedSet.code} · ${selectedSet.name}` : searchQueryLabel}
+                  </p>
+                </>
+              ) : null}
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                className="ui-focus-ring ui-transition flex h-8 items-center justify-center rounded-md border border-[#313131] bg-[#1F1F1F] px-3 button-sm text-[#F5F5F5] hover:bg-[#272727] active:scale-[0.98]"
+                onClick={closeSetModal}
+                type="button"
+              >
+                Cancel
+              </button>
+              <button
+                className="ui-focus-ring ui-transition flex h-8 items-center justify-center rounded-md bg-[#FFFFFF] px-3 button-sm text-[#000000] hover:bg-[#E5E5E5] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+                disabled={!selectedCardIds.length}
+                onClick={handleConfirm}
+                type="button"
+              >
+                {selectedCardIds.length
+                  ? `Add ${selectedCardIds.length} card${selectedCardIds.length === 1 ? "" : "s"}`
+                  : "Add cards"}
+              </button>
+            </div>
           </div>
         ) : null}
       </div>

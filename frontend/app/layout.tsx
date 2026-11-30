@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "OPTCG Binder",
   description:
-    "Plan One Piece TCG binder layouts with drag and drop cards, custom themes, and Michi-style multi-slot artwork.",
+    "Plan One Piece TCG binders with drag and drop cards, custom colors, and Michi art.",
   icons: {
     icon: "/test.png",
   },

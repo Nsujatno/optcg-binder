@@ -79,6 +79,17 @@ export function duplicatePageInLayout(layout: BinderLayout, activePageIndex: num
     };
 }
 
+export function deletePageFromLayout(layout: BinderLayout, pageIndex: number): BinderLayout {
+    if (layout.pages.length <= 1 || pageIndex < 0 || pageIndex >= layout.pages.length) {
+        return layout;
+    }
+
+    return {
+        ...layout,
+        pages: layout.pages.filter((_, index) => index !== pageIndex),
+    };
+}
+
 export function clearSlotPlacement(page: BinderPage, selectedSlotId: string) {
     const nextPlacements = { ...page.placements };
     delete nextPlacements[selectedSlotId];

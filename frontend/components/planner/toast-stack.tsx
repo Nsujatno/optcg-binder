@@ -1,5 +1,7 @@
 "use client";
 
+import { X } from "@phosphor-icons/react";
+
 type Toast = {
   id: string;
   message: string;
@@ -17,16 +19,16 @@ export function ToastStack({ toasts, dismissToast }: ToastStackProps) {
   }
 
   return (
-    <div className="pointer-events-none fixed right-4 top-4 z-[120] flex w-full max-w-sm flex-col gap-2">
+    <div className="pointer-events-none fixed right-4 bottom-4 z-[120] flex w-full max-w-sm flex-col gap-2">
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className={`pointer-events-auto rounded-2xl px-4 py-3 text-sm shadow-[0_16px_45px_rgba(0,0,0,0.45)] backdrop-blur ${
+          className={`pointer-events-auto rounded-lg border bg-[#1F1F1F] px-3 py-3 body-6 shadow-2xl ${
             toast.variant === "warning"
-              ? "border border-amber-300/40 bg-slate-950/95 text-amber-100"
+              ? "border-amber-400/40 text-amber-100"
               : toast.variant === "info"
-                ? "border border-cyan-300/40 bg-slate-950/95 text-cyan-100"
-                : "border border-rose-300/35 bg-slate-950/95 text-rose-100"
+                ? "border-[#313131] text-[#F5F5F5]"
+                : "border-rose-400/40 text-rose-100"
           }`}
           role="alert"
         >
@@ -34,17 +36,11 @@ export function ToastStack({ toasts, dismissToast }: ToastStackProps) {
             <p>{toast.message}</p>
             <button
               aria-label="Dismiss notification"
-              className={`text-xs transition ${
-                toast.variant === "warning"
-                  ? "text-amber-200/80 hover:text-amber-100"
-                  : toast.variant === "info"
-                    ? "text-cyan-200/80 hover:text-cyan-100"
-                    : "text-rose-200/80 hover:text-rose-100"
-              }`}
+              className="ui-focus-ring ui-transition flex h-6 w-6 shrink-0 items-center justify-center rounded text-[#A3A3A3] hover:bg-[#272727] hover:text-[#F5F5F5]"
               onClick={() => dismissToast(toast.id)}
               type="button"
             >
-              Dismiss
+              <X size={14} weight="bold" />
             </button>
           </div>
         </div>
