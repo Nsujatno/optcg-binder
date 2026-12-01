@@ -127,7 +127,7 @@ export const BINDER_TEMPLATES: BinderTemplate[] = [
 ];
 
 export const DEFAULT_THEME: ThemeConfig = {
-  binderBackground: "#101726",
+  binderBackground: "#111111",
   pageBackground: "#2f2f2f",
   slotAccent: "#1f2937",
   emptySlotStyle: "glass",

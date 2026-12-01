@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { ToastVariant } from "@/hooks/use-toast";
 import { ApiError, getSlotRecommendationsClient } from "@/lib/api-client";
 import type {
@@ -71,18 +71,18 @@ export function useSlotRecommendations({
   const [recommendations, setRecommendations] = useState<SlotRecommendationRecord[]>([]);
   const [emptyState, setEmptyState] = useState(false);
   const [requestedSlotId, setRequestedSlotId] = useState<string | null>(null);
+  const latestRequest = useRef(0);
 
   const placementRecords = useMemo(
     () => buildPlacementRecords(activePage, resolvedCardPool),
     [activePage, resolvedCardPool],
   );
-  const featureEligible = Boolean(
-    selectedSlotId &&
-      !selectedCard &&
-      activeTemplate.rows >= 2 &&
+  const pageEligible = Boolean(
+    activeTemplate.rows >= 2 &&
       activeTemplate.cols >= 2 &&
       placementRecords.length >= 1,
   );
+  const featureEligible = Boolean(selectedSlotId && !selectedCard && pageEligible);
   const panelVisible = Boolean(
     panelOpen &&
       featureEligible &&
@@ -90,12 +90,14 @@ export function useSlotRecommendations({
       requestedSlotId === selectedSlotId,
   );
 
-  async function openRecommendations() {
-    if (!selectedSlotId || !featureEligible) {
+  async function openRecommendations(targetSlotId?: string) {
+    const slotId = typeof targetSlotId === "string" ? targetSlotId : selectedSlotId;
+    if (!slotId || !pageEligible || activePage?.placements[slotId]) {
       return;
     }
 
-    setRequestedSlotId(selectedSlotId);
+    const requestId = ++latestRequest.current;
+    setRequestedSlotId(slotId);
     setLoading(true);
     setPanelOpen(true);
     setRecommendations([]);
@@ -103,14 +105,18 @@ export function useSlotRecommendations({
 
     try {
       const payload = await getSlotRecommendationsClient({
-        selectedSlotId,
+        selectedSlotId: slotId,
         templateId: activeTemplate.id,
         placements: placementRecords,
       });
+      if (requestId !== latestRequest.current) return;
+
       setRecommendations(payload.recommendations);
       setEmptyState(payload.recommendations.length === 0);
       setErrorMessage("");
     } catch (error) {
+      if (requestId !== latestRequest.current) return;
+
       setRequestedSlotId(null);
       setPanelOpen(false);
       setRecommendations([]);
@@ -124,8 +130,19 @@ export function useSlotRecommendations({
         setErrorMessage("Could not load matches right now.");
       }
     } finally {
-      setLoading(false);
+      if (requestId === latestRequest.current) {
+        setLoading(false);
+      }
     }
+  }
+
+  function closeRecommendations() {
+    latestRequest.current += 1;
+    setRequestedSlotId(null);
+    setLoading(false);
+    setPanelOpen(false);
+    setRecommendations([]);
+    setEmptyState(false);
   }
 
   function applyRecommendation(cardId: string) {
@@ -158,11 +175,7 @@ export function useSlotRecommendations({
     }
 
     placeCardInSlot(selectedSlotId, cardId);
-    setRequestedSlotId(null);
-    setLoading(false);
-    setPanelOpen(false);
-    setRecommendations([]);
-    setEmptyState(false);
+    closeRecommendations();
   }
 
   return {
@@ -170,15 +183,10 @@ export function useSlotRecommendations({
     recommendationLoading: loading,
     recommendationEmptyState: emptyState,
     recommendations,
+    recommendationPageEligible: pageEligible,
     recommendationFeatureEligible: featureEligible,
     openRecommendations,
-    closeRecommendations: () => {
-      setRequestedSlotId(null);
-      setLoading(false);
-      setPanelOpen(false);
-      setRecommendations([]);
-      setEmptyState(false);
-    },
+    closeRecommendations,
     applyRecommendation,
   };
 }

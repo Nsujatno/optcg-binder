@@ -79,6 +79,17 @@ export function duplicatePageInLayout(layout: BinderLayout, activePageIndex: num
     };
 }
 
+export function deletePageFromLayout(layout: BinderLayout, pageIndex: number): BinderLayout {
+    if (layout.pages.length <= 1 || pageIndex < 0 || pageIndex >= layout.pages.length) {
+        return layout;
+    }
+
+    return {
+        ...layout,
+        pages: layout.pages.filter((_, index) => index !== pageIndex),
+    };
+}
+
 export function clearSlotPlacement(page: BinderPage, selectedSlotId: string) {
     const nextPlacements = { ...page.placements };
     delete nextPlacements[selectedSlotId];
@@ -105,12 +116,11 @@ export function applyTemplateToLayout(
         return layout;
     }
 
-    const sourceTemplate = getTemplate(layout.templateId);
     const targetTemplate = getTemplate(templateId);
     const resizedPages: BinderPage[] = [];
 
     for (const page of layout.pages) {
-        const resizeResult = resizePageForTemplate(page, sourceTemplate, targetTemplate);
+        const resizeResult = resizePageForTemplate(page, targetTemplate);
         if (!resizeResult.canApply) {
             return layout;
         }

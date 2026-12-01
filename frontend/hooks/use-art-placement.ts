@@ -111,7 +111,7 @@ export function useArtPlacement(layout: LayoutManager, setErrorMessage: (value: 
     setErrorMessage("");
   }
 
-  function handleArtRegionDrop(event: DragEvent<HTMLButtonElement>, targetSlotId: string) {
+  function handleArtRegionDrop(event: DragEvent<HTMLElement>, targetSlotId: string) {
     event.preventDefault();
 
     if (!layout.activePage) {

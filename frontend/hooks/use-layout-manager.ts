@@ -12,6 +12,7 @@ import {
   applyTemplateToLayout,
   clearSlotPlacement,
   clearPagePlacementsAndArt,
+  deletePageFromLayout,
   duplicatePageInLayout,
   markLayoutsUpdated,
   parseImportedLayouts,
@@ -52,7 +53,7 @@ export function useLayoutManager(
   const [activeLayoutId, setActiveLayoutId] = useState<string>("");
   const [persistedCardSnapshots, setPersistedCardSnapshots] = useState<CardRecord[]>([]);
   const [activePageIndex, setActivePageIndex] = useState(0);
-  const [selectedSlotId, setSelectedSlotId] = useState<string | null>("0-0");
+  const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
   const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
   const importInputRef = useRef<HTMLInputElement | null>(null);
@@ -212,14 +213,37 @@ export function useLayoutManager(
     track("page_added", { method: "new" });
   }
 
-  function duplicatePage() {
-    if (!activeLayout || !activePage) {
+  function duplicatePage(pageIndex?: number) {
+    const targetIndex = typeof pageIndex === "number" ? pageIndex : activePageIndex;
+    if (!activeLayout || !activeLayout.pages[targetIndex]) {
       return;
     }
 
-    updateActiveLayout((layout) => duplicatePageInLayout(layout, activePageIndex));
-    setActivePageIndex(activePageIndex + 1);
+    updateActiveLayout((layout) => duplicatePageInLayout(layout, targetIndex));
+    setActivePageIndex(targetIndex + 1);
+    setSelectedRegionId(null);
     track("page_added", { method: "duplicate" });
+  }
+
+  function deletePage(pageIndex?: number) {
+    const targetIndex = typeof pageIndex === "number" ? pageIndex : activePageIndex;
+    if (
+      !activeLayout ||
+      activeLayout.pages.length <= 1 ||
+      targetIndex < 0 ||
+      targetIndex >= activeLayout.pages.length
+    ) {
+      return;
+    }
+
+    updateActiveLayout((layout) => deletePageFromLayout(layout, targetIndex));
+    if (targetIndex < activePageIndex) {
+      setActivePageIndex(activePageIndex - 1);
+    } else if (targetIndex === activePageIndex) {
+      setActivePageIndex(Math.min(activePageIndex, activeLayout.pages.length - 2));
+      setSelectedRegionId(null);
+      setSelectedSlotId(null);
+    }
   }
 
   function clearSelectedSlot() {
@@ -317,7 +341,7 @@ export function useLayoutManager(
     setSelectedRegionId(null);
   }
 
-  function handleCardDrop(event: DragEvent<HTMLButtonElement>, targetSlotId: string) {
+  function handleCardDrop(event: DragEvent<HTMLElement>, targetSlotId: string) {
     event.preventDefault();
 
     if (!activePage || occupiedByArt.has(targetSlotId)) {
@@ -386,6 +410,7 @@ export function useLayoutManager(
     renameLayout,
     addPage,
     duplicatePage,
+    deletePage,
     clearSelectedSlot,
     clearSlotById,
     clearActivePage,

@@ -1,8 +1,9 @@
 import type { ArtRegion, BinderPage, BinderTemplate } from "@/lib/types";
 
-type ResizeItem =
+type ResizeItem = { row: number; col: number } & (
     | { type: "card"; placementId: string }
-    | { type: "art"; region: ArtRegion };
+    | { type: "art"; region: ArtRegion }
+);
 
 export type PageResizeResult = {
     canApply: boolean;
@@ -25,7 +26,6 @@ export function countOccupiedSlots(page: BinderPage): number {
 
 export function resizePageForTemplate(
     page: BinderPage,
-    sourceTemplate: BinderTemplate,
     targetTemplate: BinderTemplate,
 ): PageResizeResult {
     const occupiedSlots = countOccupiedSlots(page);
@@ -39,7 +39,7 @@ export function resizePageForTemplate(
         };
     }
 
-    const items = getResizeItemsInSlotOrder(page, sourceTemplate);
+    const items = getResizeItemsInSlotOrder(page);
     const nextPlacements: Record<string, string> = {};
     const nextArtRegions: ArtRegion[] = [];
     const occupied = new Set<string>();
@@ -50,7 +50,7 @@ export function resizePageForTemplate(
             if (!targetSlot) {
                 return {
                     canApply: false,
-                    reason: "Current cards and Michi art cannot fit this template.",
+                    reason: "Current cards and Michi art cannot fit this grid size.",
                     page,
                     occupiedSlots,
                 };
@@ -71,7 +71,7 @@ export function resizePageForTemplate(
         if (!targetOrigin) {
             return {
                 canApply: false,
-                reason: "A Michi art region cannot fit in this template.",
+                reason: "A Michi art region cannot fit in this grid size.",
                 page,
                 occupiedSlots,
             };
@@ -98,41 +98,22 @@ export function resizePageForTemplate(
     };
 }
 
-function getResizeItemsInSlotOrder(page: BinderPage, template: BinderTemplate): ResizeItem[] {
-    const items: ResizeItem[] = [];
-    const regionsByOrigin = new Map<string, ArtRegion>();
-    const regionCoverage = new Set<string>();
+function getResizeItemsInSlotOrder(page: BinderPage): ResizeItem[] {
+    // Older binders can have saved content outside the current grid.
+    const items: ResizeItem[] = page.artRegions.map((region) => ({
+        type: "art",
+        region,
+        row: region.originRow,
+        col: region.originCol,
+    }));
 
-    page.artRegions.forEach((region) => {
-        regionsByOrigin.set(slotKey(region.originRow, region.originCol), region);
-        for (let row = region.originRow; row < region.originRow + region.rowSpan; row += 1) {
-            for (let col = region.originCol; col < region.originCol + region.colSpan; col += 1) {
-                regionCoverage.add(slotKey(row, col));
-            }
-        }
-    });
-
-    for (let row = 0; row < template.rows; row += 1) {
-        for (let col = 0; col < template.cols; col += 1) {
-            const currentSlotId = slotKey(row, col);
-            const originRegion = regionsByOrigin.get(currentSlotId);
-            if (originRegion) {
-                items.push({ type: "art", region: originRegion });
-                continue;
-            }
-
-            if (regionCoverage.has(currentSlotId)) {
-                continue;
-            }
-
-            const placementId = page.placements[currentSlotId];
-            if (placementId) {
-                items.push({ type: "card", placementId });
-            }
-        }
+    for (const [slotId, placementId] of Object.entries(page.placements)) {
+        if (!placementId) continue;
+        const [row, col] = slotId.split("-").map(Number);
+        items.push({ type: "card", placementId, row, col });
     }
 
-    return items;
+    return items.sort((left, right) => left.row - right.row || left.col - right.col);
 }
 
 function findFirstFittingOrigin(

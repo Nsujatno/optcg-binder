@@ -1,6 +1,14 @@
 "use client";
 
 import { PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowClockwise,
+  ArrowCounterClockwise,
+  FlipHorizontal,
+  Minus,
+  Plus,
+  X,
+} from "@phosphor-icons/react";
 import { ArtImage } from "@/components/planner/art-image";
 import { useArtGestures } from "@/hooks/use-art-gestures";
 import type { PlannerState } from "@/hooks/use-planner-state";
@@ -244,35 +252,39 @@ export function CropModal({
     onChange: (next: number) => void,
   ) => (
     <div className="flex items-center justify-between gap-3">
-      <span className="text-sm text-slate-300">{label}</span>
+      <span className="body-5 text-[#F5F5F5]">{label}</span>
       <div className="flex items-center gap-1">
         <button
           aria-label={`Decrease ${label.toLowerCase()}`}
-          className="h-7 w-7 rounded-full border border-white/10 text-xs disabled:opacity-30"
+          className="ui-focus-ring ui-transition flex h-7 w-7 items-center justify-center rounded-md border border-[#313131] bg-[#181818] text-[#F5F5F5] hover:bg-[#272727] disabled:cursor-not-allowed disabled:opacity-35"
           disabled={value <= 1}
           onClick={() => onChange(value - 1)}
           type="button"
         >
-          -
+          <Minus size={12} weight="bold" />
         </button>
-        <span className="w-10 text-center text-sm tabular-nums">{value}</span>
+        <span className="w-8 text-center body-5 tabular-nums text-[#F5F5F5]">{value}</span>
         <button
           aria-label={`Increase ${label.toLowerCase()}`}
-          className="h-7 w-7 rounded-full border border-white/10 text-xs disabled:opacity-30"
+          className="ui-focus-ring ui-transition flex h-7 w-7 items-center justify-center rounded-md border border-[#313131] bg-[#181818] text-[#F5F5F5] hover:bg-[#272727] disabled:cursor-not-allowed disabled:opacity-35"
           disabled={value >= max}
           onClick={() => onChange(value + 1)}
           type="button"
         >
-          +
+          <Plus size={12} weight="bold" />
         </button>
       </div>
     </div>
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur">
-      <div className="grid max-h-[95vh] w-full max-w-6xl gap-4 overflow-auto rounded-[32px] border border-white/10 bg-slate-950 p-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="flex flex-col justify-center rounded-[28px] border border-white/10 bg-white/5 p-6">
+    <div
+      aria-modal="true"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4"
+      role="dialog"
+    >
+      <div className="grid max-h-[94vh] w-full max-w-6xl gap-4 overflow-auto rounded-xl border border-[#313131] bg-[#181818] p-6 shadow-2xl lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="flex flex-col justify-center rounded-lg border border-[#313131] bg-[#131209] p-6">
           {/* The width lives here, not on the preview: the preview sizes itself
               at 100% of this wrapper, so the wrapper needs a definite width or
               the two resolve circularly and collapse to zero. The vh cap keeps
@@ -283,8 +295,8 @@ export function CropModal({
           >
             <div
               aria-label="Drag to reposition the art. Scroll to zoom. Arrow keys nudge, plus and minus zoom, zero resets."
-              className={`relative w-full overflow-hidden rounded-[24px] border bg-black/50 outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
-                spanIsValid ? "border-white/10" : "border-rose-400"
+              className={`relative w-full overflow-hidden rounded-xl border bg-[#000000] outline-none focus-visible:ring-2 focus-visible:ring-[#F5F5F5] ${
+                spanIsValid ? "border-[#313131]" : "border-rose-400"
               } ${isDragging ? "cursor-grabbing" : "cursor-grab"}`}
               ref={containerRef}
               role="application"
@@ -314,7 +326,7 @@ export function CropModal({
                 {Array.from({ length: rowSpan * colSpan }).map((_, index) => (
                   <div
                     key={index}
-                    className="rounded-[12px] border border-white/25 shadow-[0_0_0_9999px_rgba(0,0,0,0)]"
+                    className="rounded-lg border border-white/25"
                   />
                 ))}
               </div>
@@ -324,59 +336,75 @@ export function CropModal({
                 would move the region's origin, which the modal does not own. */}
             <button
               aria-label="Drag to change horizontal span"
-              className={`absolute top-1/2 -right-3 h-12 w-6 -translate-y-1/2 cursor-ew-resize rounded-full border transition ${
-                resizing ? "border-cyan-300 bg-cyan-300/30" : "border-white/20 bg-slate-900/90"
+              className={`ui-transition absolute top-1/2 -right-3 h-12 w-5 -translate-y-1/2 cursor-ew-resize rounded-md border ${
+                resizing
+                  ? "border-[#F5F5F5] bg-[#FFFFFF]/20"
+                  : "border-[#313131] bg-[#1F1F1F] hover:border-[#A3A3A3]"
               } ${colSpan >= maxHorizontalSlots ? "opacity-40" : ""}`}
               onPointerDown={(event) => startSpanResize(event, "x")}
               type="button"
             />
             <button
               aria-label="Drag to change vertical span"
-              className={`absolute -bottom-3 left-1/2 h-6 w-12 -translate-x-1/2 cursor-ns-resize rounded-full border transition ${
-                resizing ? "border-cyan-300 bg-cyan-300/30" : "border-white/20 bg-slate-900/90"
+              className={`ui-transition absolute -bottom-3 left-1/2 h-5 w-12 -translate-x-1/2 cursor-ns-resize rounded-md border ${
+                resizing
+                  ? "border-[#F5F5F5] bg-[#FFFFFF]/20"
+                  : "border-[#313131] bg-[#1F1F1F] hover:border-[#A3A3A3]"
               } ${rowSpan >= maxVerticalSlots ? "opacity-40" : ""}`}
               onPointerDown={(event) => startSpanResize(event, "y")}
               type="button"
             />
             <button
               aria-label="Drag to change both spans"
-              className={`absolute -right-3 -bottom-3 h-6 w-6 cursor-nwse-resize rounded-full border transition ${
-                resizing ? "border-cyan-300 bg-cyan-300/30" : "border-white/20 bg-slate-900/90"
+              className={`ui-transition absolute -right-3 -bottom-3 h-5 w-5 cursor-nwse-resize rounded-md border ${
+                resizing
+                  ? "border-[#F5F5F5] bg-[#FFFFFF]/20"
+                  : "border-[#313131] bg-[#1F1F1F] hover:border-[#A3A3A3]"
               }`}
               onPointerDown={(event) => startSpanResize(event, "both")}
               type="button"
             />
           </div>
 
-          <p className="mt-6 text-center text-xs text-slate-400">
-            Drag to reposition · scroll to zoom · double-click to reset
+          <p className="mt-6 text-center caption-5 text-[#A3A3A3]">
+            Drag to reposition · scroll to zoom · double click to reset
           </p>
         </div>
 
-        <div className="space-y-4 rounded-[28px] border border-white/10 bg-white/5 p-4">
-          <div>
-            <h3 className="text-lg font-semibold">Michi crop</h3>
-            <p className="mt-1 text-sm text-slate-400">
-              Position the art across the slots it should span.
-            </p>
+        <div className="space-y-4 rounded-lg border border-[#313131] bg-[#1F1F1F] p-4">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h3 className="title-2 text-[#F5F5F5]">Michi art crop</h3>
+              <p className="mt-1 caption-2 text-[#A3A3A3]">
+                Spread one image across several slots.
+              </p>
+            </div>
+            <button
+              aria-label="Close"
+              className="ui-focus-ring ui-transition flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#A3A3A3] hover:bg-[#272727] hover:text-[#F5F5F5]"
+              onClick={() => setCropDraft(null)}
+              type="button"
+            >
+              <X size={16} weight="bold" />
+            </button>
           </div>
 
-          <div className="space-y-2 rounded-2xl border border-white/10 bg-black/20 p-3">
+          <div className="space-y-2 rounded-md border border-[#313131] bg-[#181818] p-3">
             {spanStepper("Columns", colSpan, maxHorizontalSlots, (next) =>
               setSpan(rowSpan, next),
             )}
             {spanStepper("Rows", rowSpan, maxVerticalSlots, (next) => setSpan(next, colSpan))}
           </div>
 
-          <label className="block text-sm">
-            <div className="mb-1 flex items-center justify-between text-slate-300">
-              <span>Zoom</span>
-              <span className="text-xs tabular-nums text-slate-400">
+          <label className="block">
+            <div className="mb-1 flex items-center justify-between">
+              <span className="body-5 text-[#F5F5F5]">Zoom</span>
+              <span className="caption-5 tabular-nums text-[#A3A3A3]">
                 {cropDraft.zoom.toFixed(2)}x
               </span>
             </div>
             <input
-              className="w-full"
+              className="w-full accent-white"
               max={MAX_ZOOM}
               min={minZoom}
               onChange={(event) => setZoom(Number.parseFloat(event.target.value))}
@@ -387,51 +415,54 @@ export function CropModal({
           </label>
 
           <div>
-            <div className="mb-2 flex items-center justify-between text-sm text-slate-300">
-              <span>Rotate</span>
-              <span className="text-xs tabular-nums text-slate-400">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="body-5 text-[#F5F5F5]">Rotate</span>
+              <span className="caption-5 tabular-nums text-[#A3A3A3]">
                 {normalizeRotation(cropDraft.rotation).toFixed(1)}°
               </span>
             </div>
             <div className="flex gap-2">
               <button
-                className="flex-1 rounded-full border border-white/10 px-3 py-2 text-sm"
+                className="ui-focus-ring ui-transition flex h-8 flex-1 items-center justify-center gap-1 rounded-md border border-[#313131] bg-[#181818] px-2 button-xsm text-[#F5F5F5] hover:bg-[#272727] active:scale-[0.98]"
                 onClick={() => setRotation(cropDraft.rotation - 90)}
                 type="button"
               >
-                ↺ 90°
+                <ArrowCounterClockwise className="shrink-0" size={14} />
+                <span>90°</span>
               </button>
               <button
-                className="flex-1 rounded-full border border-white/10 px-3 py-2 text-sm"
+                className="ui-focus-ring ui-transition flex h-8 flex-1 items-center justify-center gap-1 rounded-md border border-[#313131] bg-[#181818] px-2 button-xsm text-[#F5F5F5] hover:bg-[#272727] active:scale-[0.98]"
                 onClick={() => setRotation(cropDraft.rotation + 90)}
                 type="button"
               >
-                ↻ 90°
+                <ArrowClockwise className="shrink-0" size={14} />
+                <span>90°</span>
               </button>
               <button
                 aria-pressed={cropDraft.flipH}
-                className={`flex-1 rounded-full border px-3 py-2 text-sm ${
+                className={`ui-focus-ring ui-transition flex h-8 flex-1 items-center justify-center gap-1 rounded-md border px-2 button-xsm active:scale-[0.98] ${
                   cropDraft.flipH
-                    ? "border-cyan-300 bg-cyan-300/10"
-                    : "border-white/10 bg-black/10"
+                    ? "border-[#F5F5F5] bg-[#272727] text-[#F5F5F5]"
+                    : "border-[#313131] bg-[#181818] text-[#F5F5F5] hover:bg-[#272727]"
                 }`}
                 onClick={() => applyTransform((t) => ({ ...t, flipH: !t.flipH }))}
                 type="button"
               >
-                ⇄ Flip
+                <FlipHorizontal className="shrink-0" size={14} />
+                <span>Flip</span>
               </button>
             </div>
           </div>
 
-          <label className="block text-sm">
-            <div className="mb-1 flex items-center justify-between text-slate-300">
-              <span>Straighten</span>
-              <span className="text-xs tabular-nums text-slate-400">
+          <label className="block">
+            <div className="mb-1 flex items-center justify-between">
+              <span className="body-5 text-[#F5F5F5]">Straighten</span>
+              <span className="caption-5 tabular-nums text-[#A3A3A3]">
                 {straighten > 180 ? straighten - 360 : straighten}°
               </span>
             </div>
             <input
-              className="w-full"
+              className="w-full accent-white"
               max={STRAIGHTEN_RANGE}
               min={-STRAIGHTEN_RANGE}
               onChange={(event) =>
@@ -444,13 +475,13 @@ export function CropModal({
           </label>
 
           <div>
-            <p className="mb-2 text-sm text-slate-300">Fit</p>
+            <p className="mb-2 body-5 text-[#F5F5F5]">Fit</p>
             <div className="flex gap-2">
               <button
-                className={`flex-1 rounded-full border px-3 py-2 text-sm ${
+                className={`ui-focus-ring ui-transition flex h-8 flex-1 items-center justify-center rounded-md border px-3 button-xsm active:scale-[0.98] ${
                   cropDraft.fitMode === "fill"
-                    ? "border-cyan-300 bg-cyan-300/10"
-                    : "border-white/10 bg-black/10"
+                    ? "border-[#F5F5F5] bg-[#272727] text-[#F5F5F5]"
+                    : "border-[#313131] bg-[#181818] text-[#A3A3A3] hover:bg-[#272727] hover:text-[#F5F5F5]"
                 }`}
                 onClick={() => setFitMode("fill")}
                 type="button"
@@ -458,10 +489,10 @@ export function CropModal({
                 Fill slots
               </button>
               <button
-                className={`flex-1 rounded-full border px-3 py-2 text-sm ${
+                className={`ui-focus-ring ui-transition flex h-8 flex-1 items-center justify-center rounded-md border px-3 button-xsm active:scale-[0.98] ${
                   cropDraft.fitMode === "contain"
-                    ? "border-cyan-300 bg-cyan-300/10"
-                    : "border-white/10 bg-black/10"
+                    ? "border-[#F5F5F5] bg-[#272727] text-[#F5F5F5]"
+                    : "border-[#313131] bg-[#181818] text-[#A3A3A3] hover:bg-[#272727] hover:text-[#F5F5F5]"
                 }`}
                 onClick={fitWholeImage}
                 type="button"
@@ -469,7 +500,7 @@ export function CropModal({
                 Whole image
               </button>
             </div>
-            <p className="mt-2 text-xs text-slate-400">
+            <p className="mt-2 caption-5 text-[#A3A3A3]">
               {cropDraft.fitMode === "fill"
                 ? "The art always covers every slot it spans."
                 : "The whole image is visible; empty space may show around it."}
@@ -477,38 +508,38 @@ export function CropModal({
           </div>
 
           <button
-            className="w-full rounded-full border border-white/10 px-4 py-2 text-sm text-slate-300"
+            className="ui-focus-ring ui-transition flex h-8 w-full items-center justify-center gap-2 rounded-md border border-[#313131] bg-[#181818] px-3 button-sm text-[#F5F5F5] hover:bg-[#272727] active:scale-[0.98]"
             onClick={resetTransform}
             type="button"
           >
-            ↺ Reset position
+            <ArrowCounterClockwise size={14} />
+            <span>Reset position</span>
           </button>
 
           <div
-            className={`rounded-2xl border p-3 text-sm ${
+            className={`rounded-md border p-3 ${
               spanIsValid
-                ? "border-white/10 bg-black/20 text-slate-300"
-                : "border-rose-400/60 bg-rose-500/10 text-rose-200"
+                ? "border-[#313131] bg-[#181818] text-[#F5F5F5]"
+                : "border-rose-400/50 bg-rose-500/10 text-rose-200"
             }`}
           >
             {spanIsValid ? (
               <>
-                <div>
-                  Placement starts at{" "}
-                  {slotLabel(currentSlotPosition.row, currentSlotPosition.col)}
+                <div className="body-5">
+                  Starts at {slotLabel(currentSlotPosition.row, currentSlotPosition.col)}
                 </div>
-                <div className="mt-1 text-xs text-slate-400">
-                  Spanning {colSpan} x {rowSpan} slot{colSpan * rowSpan === 1 ? "" : "s"}.
+                <div className="mt-1 caption-5 text-[#A3A3A3]">
+                  Spanning {colSpan} × {rowSpan} slot{colSpan * rowSpan === 1 ? "" : "s"}.
                 </div>
               </>
             ) : (
-              <div>This span overlaps cards or art already on the page.</div>
+              <div className="body-6">This span overlaps cards or art already on the page.</div>
             )}
           </div>
 
           <div className="flex gap-2">
             <button
-              className="flex-1 rounded-full bg-cyan-300 px-4 py-3 text-sm font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-40"
+              className="ui-focus-ring ui-transition flex h-8 flex-1 items-center justify-center rounded-md bg-[#FFFFFF] px-3 button-sm text-[#000000] hover:bg-[#E5E5E5] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
               disabled={!spanIsValid}
               onClick={confirmCropPlacement}
               type="button"
@@ -516,7 +547,7 @@ export function CropModal({
               {cropDraft.editingRegionId ? "Update art" : "Place art"}
             </button>
             <button
-              className="rounded-full border border-white/10 px-4 py-3 text-sm"
+              className="ui-focus-ring ui-transition flex h-8 items-center justify-center rounded-md border border-[#313131] bg-[#181818] px-3 button-sm text-[#F5F5F5] hover:bg-[#272727] active:scale-[0.98]"
               onClick={() => setCropDraft(null)}
               type="button"
             >

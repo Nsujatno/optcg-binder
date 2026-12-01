@@ -10,7 +10,7 @@ import {
 import { applyTemplateToLayout } from "@/lib/planner-layout-editor";
 import { getTemplateValidationById } from "@/lib/planner-layout-selectors";
 import { countOccupiedSlots, resizePageForTemplate } from "@/lib/template-resize";
-import { makeArtRegion, makeCard, makeLayout, makePage } from "@/__tests__/fixtures";
+import { makeArtRegion, makeAsset, makeCard, makeLayout, makePage } from "@/__tests__/fixtures";
 
 vi.mock("@vercel/analytics", () => ({
   track: vi.fn(),
@@ -57,7 +57,7 @@ describe("multi-page layout resizing and template validation", () => {
         ],
       });
 
-      const result = resizePageForTemplate(page, getTemplate("4x4"), getTemplate("3x3"));
+      const result = resizePageForTemplate(page, getTemplate("3x3"));
 
       expect(result.canApply).toBe(true);
       expect(result.page.placements).toEqual({
@@ -81,11 +81,7 @@ describe("multi-page layout resizing and template validation", () => {
           "2-0", "2-1",
         ]),
       });
-      const crowdedValidation = validatePageForTemplate(
-        crowdedPage,
-        getTemplate("4x4"),
-        getTemplate("3x3"),
-      );
+      const crowdedValidation = validatePageForTemplate(crowdedPage, getTemplate("3x3"));
       expect(crowdedValidation.canApply).toBe(false);
       expect(crowdedValidation.hasTooManyCards).toBe(true);
       expect(crowdedValidation.reason).toBe("10 cards exceed 9 slots.");
@@ -101,11 +97,7 @@ describe("multi-page layout resizing and template validation", () => {
           }),
         ],
       });
-      const wideArtValidation = validatePageForTemplate(
-        wideArtPage,
-        getTemplate("4x4"),
-        getTemplate("3x3"),
-      );
+      const wideArtValidation = validatePageForTemplate(wideArtPage, getTemplate("3x3"));
       expect(wideArtValidation.canApply).toBe(false);
       expect(wideArtValidation.hasTooManyCards).toBe(false);
       expect(wideArtValidation.hasOutOfBoundsArt).toBe(true);
@@ -270,6 +262,35 @@ describe("multi-page layout resizing and template validation", () => {
   });
 
   describe("useLayoutManager.setTemplate regression checks", () => {
+    it("recovers cards and Michi art left outside the saved grid on an inactive page", () => {
+      const card = makeCard("saved-card");
+      const art = makeArtRegion({ originRow: 3, originCol: 0, colSpan: 2 });
+      const layout = makeLayout({
+        templateId: "3x3",
+        assets: [makeAsset(art.assetId)],
+        pages: [
+          makePage("p1"),
+          makePage("p2", { placements: { "3-3": card.id }, artRegions: [art] }),
+        ],
+      });
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ layouts: [layout], activeLayoutId: layout.id, cardSnapshots: [card] }),
+      );
+      const { result } = renderHook(() => useLayoutManager([]));
+
+      expect(result.current.templateValidationById.get("4x4")?.canApply).toBe(true);
+      act(() => result.current.setTemplate("4x4"));
+      act(() => result.current.setActivePageIndex(1));
+
+      expect(result.current.activeLayout?.templateId).toBe("4x4");
+      expect(Object.values(result.current.activePage?.placements ?? {})).toEqual([card.id]);
+      expect(result.current.activePage?.artRegions).toEqual([
+        { ...art, originRow: 0, originCol: 0 },
+      ]);
+      expect(result.current.resolvedCardPool).toContainEqual(card);
+    });
+
     it("blocks shrinking a 4x4 binder to 3x3 from page 1 when page 2 has 12 cards", () => {
       const cards = Array.from({ length: 12 }, (_, i) => makeCard(`c-${i + 1}`));
       const layout = makeLayout({

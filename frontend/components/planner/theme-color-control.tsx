@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
+import { BookmarkSimple, Eyedropper, X } from "@phosphor-icons/react";
 import type { ThemeConfig } from "@/lib/types";
 
 const THEME_SWATCHES_STORAGE_KEY = "one-piece-binder.theme-swatches.v1";
@@ -24,6 +25,7 @@ type HsvColor = {
 
 type ThemeColorControlProps = {
   label: string;
+  description?: string;
   themeKey: ThemeColorKey;
   value: string;
   presetColors: string[];
@@ -167,6 +169,7 @@ function wheelCoordinatesFromHsv(hsv: HsvColor) {
 
 export function ThemeColorControl({
   label,
+  description,
   themeKey,
   value,
   presetColors,
@@ -324,39 +327,63 @@ export function ThemeColorControl({
     updateWheelFromPoint(event.clientX, event.clientY);
   }
 
+  useEffect(() => {
+    if (!pickerOpen) {
+      return;
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setPickerOpen(false);
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [pickerOpen]);
+
   const modal = pickerOpen ? (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur">
-      <div className="w-full max-w-5xl rounded-[36px] border border-white/10 bg-slate-950/95 p-6 shadow-[0_30px_80px_rgba(0,0,0,0.35)]">
+    <div
+      aria-modal="true"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4"
+      onClick={() => setPickerOpen(false)}
+      role="dialog"
+    >
+      <div
+        className="w-full max-w-3xl rounded-xl border border-[#313131] bg-[#181818] p-6 shadow-2xl"
+        onClick={(event) => event.stopPropagation()}
+      >
         <div className="mb-6 flex items-start justify-between gap-4">
           <div>
-            <h3 className="text-3xl font-semibold tracking-tight text-white">{label}</h3>
-            <p className="mt-2 text-sm text-slate-400">
-              Drag across the wheel to pick the color, then fine-tune brightness below.
+            <h3 className="title-1 text-[#F5F5F5]">{label}</h3>
+            <p className="mt-1 body-6 text-[#A3A3A3]">
+              Drag across the wheel to pick a color, then adjust brightness below.
             </p>
           </div>
           <button
-            className="rounded-full border border-white/10 px-4 py-2 text-sm text-slate-300"
+            aria-label="Close"
+            className="ui-focus-ring ui-transition flex h-8 w-8 items-center justify-center rounded-md text-[#A3A3A3] hover:bg-[#272727] hover:text-[#F5F5F5]"
             onClick={() => setPickerOpen(false)}
             type="button"
           >
-            Cancel
+            <X size={16} weight="bold" />
           </button>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="rounded-[32px] border border-white/10 bg-white/5 p-6">
-            <div className="mx-auto flex w-full max-w-[360px] flex-col items-center gap-5">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+          <div className="rounded-lg border border-[#313131] bg-[#1F1F1F] p-6">
+            <div className="mx-auto flex w-full max-w-[320px] flex-col items-center gap-4">
               <div className="relative">
                 <canvas
                   ref={canvasRef}
-                  className="cursor-crosshair rounded-full border border-white/10 shadow-[0_12px_30px_rgba(0,0,0,0.25)]"
+                  className="cursor-crosshair rounded-full border border-[#313131]"
                   height={WHEEL_SIZE}
                   onPointerDown={startWheelDrag}
                   onPointerMove={dragWheel}
                   width={WHEEL_SIZE}
                 />
                 <div
-                  className="pointer-events-none absolute h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_2px_rgba(2,6,24,0.7)]"
+                  className="pointer-events-none absolute h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_2px_rgba(0,0,0,0.75)]"
                   style={{
                     left: `${selectorPosition.x}px`,
                     top: `${selectorPosition.y}px`,
@@ -366,12 +393,12 @@ export function ThemeColorControl({
               </div>
 
               <div className="w-full">
-                <div className="mb-2 flex items-center justify-between text-xs uppercase tracking-[0.18em] text-slate-500">
+                <div className="mb-2 flex items-center justify-between caption-4 text-[#A3A3A3]">
                   <span>Brightness</span>
-                  <span>{Math.round(draftHsv.v * 100)}%</span>
+                  <span className="tabular-nums">{Math.round(draftHsv.v * 100)}%</span>
                 </div>
                 <input
-                  className="w-full accent-cyan-300"
+                  className="w-full accent-white"
                   max={1}
                   min={0}
                   onChange={(event) =>
@@ -390,16 +417,17 @@ export function ThemeColorControl({
 
           <div className="space-y-4">
             <div
-              className="h-32 rounded-[28px] border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
+              className="h-24 rounded-lg border border-[#313131]"
               style={{ backgroundColor: draftHex }}
             />
 
-            <div className="rounded-[28px] border border-white/10 bg-white/5 p-4">
-              <div className="mb-2 text-xs uppercase tracking-[0.18em] text-slate-500">
-                Hex
-              </div>
+            <div className="rounded-lg border border-[#313131] bg-[#1F1F1F] p-3">
+              <label className="mb-2 block caption-4 text-[#A3A3A3]" htmlFor={`hex-${themeKey}`}>
+                Hex value
+              </label>
               <input
-                className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none"
+                className="ui-focus-ring h-9 w-full rounded-md border border-[#313131] bg-[#181818] px-3 font-mono body-6 text-[#F5F5F5]"
+                id={`hex-${themeKey}`}
                 onChange={(event) => {
                   const nextValue = event.target.value;
                   setDraftText(nextValue);
@@ -408,28 +436,27 @@ export function ThemeColorControl({
                     setDraftHsv(hexToHsv(normalized));
                   }
                 }}
-                placeholder="#9d31c8"
+                placeholder="#111111"
                 value={draftText}
               />
               {!normalizeHexColor(draftText) ? (
-                <p className="mt-2 text-xs text-amber-200">
-                  Enter a full 6-digit hex color.
+                <p className="mt-2 caption-5 text-amber-300">
+                  Enter a full 6 digit hex color.
                 </p>
               ) : null}
             </div>
 
-            <div className="rounded-[28px] border border-white/10 bg-white/5 p-4">
-              <div className="mb-3 text-xs uppercase tracking-[0.18em] text-slate-500">
-                Recent colours
-              </div>
-              <div className="flex flex-wrap gap-3">
+            <div className="rounded-lg border border-[#313131] bg-[#1F1F1F] p-3">
+              <div className="mb-2 caption-4 text-[#A3A3A3]">Recent colors</div>
+              <div className="flex flex-wrap gap-2">
                 {[...presetColors, ...visibleSavedColors].slice(0, 14).map((color) => (
                   <button
                     key={color}
-                    className={`h-10 w-10 rounded-full border transition ${
+                    aria-label={`Select color ${color}`}
+                    className={`ui-focus-ring ui-transition h-7 w-7 rounded-md border ${
                       draftHex === color
-                        ? "border-cyan-300 ring-2 ring-cyan-300"
-                        : "border-white/15"
+                        ? "border-white/20 ring-2 ring-[#F5F5F5] ring-offset-2 ring-offset-[#1F1F1F]"
+                        : "border-[#313131] hover:border-[#A3A3A3]"
                     }`}
                     onClick={() => {
                       setDraftHsv(hexToHsv(color));
@@ -444,14 +471,14 @@ export function ThemeColorControl({
 
             <div className="flex gap-2">
               <button
-                className="flex-1 rounded-full bg-cyan-300 px-4 py-3 text-sm font-semibold text-slate-950"
+                className="ui-focus-ring ui-transition flex h-8 flex-1 items-center justify-center rounded-md bg-[#FFFFFF] px-3 button-sm text-[#000000] hover:bg-[#E5E5E5] active:scale-[0.98]"
                 onClick={applyDraftColor}
                 type="button"
               >
                 Apply color
               </button>
               <button
-                className="rounded-full border border-cyan-300/40 bg-cyan-300/10 px-4 py-3 text-sm text-cyan-200"
+                className="ui-focus-ring ui-transition flex h-8 items-center justify-center rounded-md border border-[#313131] bg-[#1F1F1F] px-3 button-sm text-[#F5F5F5] hover:bg-[#272727] active:scale-[0.98]"
                 onClick={saveDraftColor}
                 type="button"
               >
@@ -466,28 +493,33 @@ export function ThemeColorControl({
 
   return (
     <>
-      <div className="rounded-3xl border border-white/10 bg-white/5 p-4">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <div>
-            <p className="text-sm text-slate-200">{label}</p>
-            <p className="text-xs uppercase tracking-[0.18em] text-slate-500">{value}</p>
+      <div className="rounded-lg border border-[#313131] bg-[#1F1F1F] p-3">
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="title-4 text-[#F5F5F5]">{label}</p>
+            {description ? <p className="caption-5 text-[#737373]">{description}</p> : null}
           </div>
-          <button
-            className="h-11 w-11 rounded-full border border-white/15 shadow-[0_0_0_1px_rgba(255,255,255,0.04)]"
-            onClick={openPicker}
-            style={{ backgroundColor: customColor }}
-            type="button"
-          />
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="font-mono caption-5 text-[#A3A3A3]">{value}</span>
+            <button
+              aria-label={`Open color picker for ${label}`}
+              className="ui-focus-ring ui-transition h-7 w-7 rounded-md border border-[#313131] hover:border-[#A3A3A3]"
+              onClick={openPicker}
+              style={{ backgroundColor: customColor }}
+              type="button"
+            />
+          </div>
         </div>
 
         <div className="mb-3 flex flex-wrap gap-2">
           {presetColors.map((color) => (
             <button
               key={color}
-              className={`h-9 w-9 rounded-full border transition ${
+              aria-label={`${label} ${color}`}
+              className={`ui-focus-ring ui-transition h-7 w-7 rounded-md border ${
                 value === color
-                  ? "border-cyan-300 ring-2 ring-cyan-300"
-                  : "border-white/15"
+                  ? "border-white/20 ring-2 ring-[#F5F5F5] ring-offset-2 ring-offset-[#1F1F1F]"
+                  : "border-[#313131] hover:border-[#A3A3A3]"
               }`}
               onClick={() => onChange(color)}
               style={{ backgroundColor: color }}
@@ -499,34 +531,35 @@ export function ThemeColorControl({
 
         <div className="flex items-center gap-2">
           <button
-            className="rounded-full border border-white/10 bg-black/20 px-4 py-2 text-sm text-slate-200"
+            className="ui-focus-ring ui-transition flex h-8 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-[#313131] bg-[#181818] px-2 button-xsm text-[#F5F5F5] hover:bg-[#272727] active:scale-[0.98]"
             onClick={openPicker}
             type="button"
           >
-            Pick custom
+            <Eyedropper className="shrink-0" size={14} />
+            <span>Pick custom</span>
           </button>
           <button
-            className="rounded-full border border-cyan-300/40 bg-cyan-300/10 px-4 py-2 text-sm text-cyan-200"
+            className="ui-focus-ring ui-transition flex h-8 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-[#313131] bg-[#181818] px-2 button-xsm text-[#F5F5F5] hover:bg-[#272727] active:scale-[0.98]"
             onClick={() => saveColor(customColor)}
             type="button"
           >
-            Save swatch
+            <BookmarkSimple className="shrink-0" size={14} />
+            <span>Save swatch</span>
           </button>
         </div>
 
         {visibleSavedColors.length ? (
-          <div className="mt-4">
-            <p className="mb-2 text-xs uppercase tracking-[0.18em] text-slate-500">
-              Saved
-            </p>
+          <div className="mt-3 border-t border-[#313131] pt-3">
+            <p className="mb-2 caption-4 text-[#A3A3A3]">Saved</p>
             <div className="flex flex-wrap gap-2">
               {visibleSavedColors.map((color) => (
                 <button
                   key={color}
-                  className={`h-9 w-9 rounded-full border transition ${
+                  aria-label={`Saved ${label} ${color}`}
+                  className={`ui-focus-ring ui-transition h-7 w-7 rounded-md border ${
                     value === color
-                      ? "border-cyan-300 ring-2 ring-cyan-300"
-                      : "border-white/15"
+                      ? "border-white/20 ring-2 ring-[#F5F5F5] ring-offset-2 ring-offset-[#1F1F1F]"
+                      : "border-[#313131] hover:border-[#A3A3A3]"
                   }`}
                   onClick={() => onChange(color)}
                   style={{ backgroundColor: color }}

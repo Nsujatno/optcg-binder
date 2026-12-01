@@ -1,65 +1,104 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
 import type { PlannerState } from "@/hooks/use-planner-state";
 import { PlannerCanvasArtLayer } from "@/components/planner/planner-canvas/art-layer";
-import { PlannerCanvasNavigation } from "@/components/planner/planner-canvas/navigation";
 import { PlannerCanvasSlotGrid } from "@/components/planner/planner-canvas/slot-grid";
+import type { CanvasZoomMode } from "@/components/planner/planner-toolbar";
 import { DEFAULT_THEME } from "@/lib/types";
 import {
   CARD_SLOT_HEIGHT,
   CARD_SLOT_WIDTH,
-  formatPrice,
-  matchesCardPlacementId,
   PAGE_GRID_GAP,
   PAGE_PADDING,
 } from "@/lib/planner";
+
+const CANVAS_PADDING = 24;
+
+export function computeCanvasFitScale(
+  availableWidth: number,
+  availableHeight: number,
+  pageWidth: number,
+  pageHeight: number,
+) {
+  if (availableWidth <= 0 || availableHeight <= 0 || pageWidth <= 0 || pageHeight <= 0) {
+    return 1;
+  }
+
+  return Math.min(1, availableWidth / pageWidth, availableHeight / pageHeight);
+}
 
 type PlannerCanvasProps = Pick<
   PlannerState,
   | "activeLayout"
   | "activeTemplate"
   | "activePage"
-  | "activePageIndex"
   | "activeLayoutAssets"
   | "selectedRegionId"
   | "setSelectedRegionId"
   | "setSelectedSlotId"
-  | "setActivePageIndex"
   | "uploadInputRef"
   | "handleUploadImage"
   | "deleteRegionById"
   | "openSingleSlotCatalogModal"
-  | "editRegionById"
-  | "clearSelectedSlot"
+  | "recommendationPageEligible"
+  | "openRecommendations"
   | "clearSlotById"
   | "resolvedCardPool"
   | "occupiedByArt"
   | "selectedSlotId"
   | "handleCardDrop"
   | "handleArtRegionDrop"
->;
+> & {
+  zoomMode?: CanvasZoomMode;
+};
 
 export function PlannerCanvas({
   activeLayout,
   activeTemplate,
   activePage,
-  activePageIndex,
   activeLayoutAssets,
   selectedRegionId,
   setSelectedRegionId,
   setSelectedSlotId,
-  setActivePageIndex,
   uploadInputRef,
   handleUploadImage,
   deleteRegionById,
   openSingleSlotCatalogModal,
-  editRegionById,
-  clearSelectedSlot,
+  recommendationPageEligible,
+  openRecommendations,
   clearSlotById,
   resolvedCardPool,
   occupiedByArt,
   selectedSlotId,
   handleCardDrop,
   handleArtRegionDrop,
+  zoomMode = "fit",
 }: PlannerCanvasProps) {
+  const mainRef = useRef<HTMLElement | null>(null);
+  const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
+
+  useEffect(() => {
+    const node = mainRef.current;
+    if (!node || typeof ResizeObserver === "undefined") {
+      return;
+    }
+
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      const nextWidth = entry ? entry.contentRect.width : node.clientWidth;
+      const nextHeight = entry ? entry.contentRect.height : node.clientHeight;
+      setViewportSize((current) =>
+        current.width === nextWidth && current.height === nextHeight
+          ? current
+          : { width: nextWidth, height: nextHeight },
+      );
+    });
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
   function startDraggingCursor() {
     if (typeof document === "undefined") {
       return;
@@ -76,27 +115,43 @@ export function PlannerCanvas({
     document.body.classList.remove("is-dragging-card");
   }
 
-  const totalPages = activeLayout?.pages.length ?? 0;
-  const canGoPreviousPage = activePageIndex > 0;
-  const canGoNextPage = activePageIndex < totalPages - 1;
-  const pageWidth =
+  const naturalPageWidth =
     activeTemplate.cols * CARD_SLOT_WIDTH +
     (activeTemplate.cols - 1) * PAGE_GRID_GAP +
     PAGE_PADDING * 2;
-  const pageHeight =
+  const naturalPageHeight =
     activeTemplate.rows * CARD_SLOT_HEIGHT +
     (activeTemplate.rows - 1) * PAGE_GRID_GAP +
     PAGE_PADDING * 2;
-  const activePageTotal = Object.values(activePage?.placements ?? {}).reduce(
-    (total, placedCardId) => {
-      const placedCard = resolvedCardPool.find((card) => matchesCardPlacementId(card, placedCardId));
-      return total + (placedCard?.marketPrice ?? 0);
-    },
-    0,
+
+  const fitScale = computeCanvasFitScale(
+    viewportSize.width,
+    viewportSize.height,
+    naturalPageWidth,
+    naturalPageHeight,
   );
+  const scale = zoomMode === "fit" ? fitScale : 1;
+
+  const renderedPageWidth = Math.floor(naturalPageWidth * scale);
+  const renderedPageHeight = Math.floor(naturalPageHeight * scale);
+  const renderedPadding = Math.max(8, Math.round(PAGE_PADDING * scale));
+  const renderedGap = Math.max(4, Math.round(PAGE_GRID_GAP * scale));
+  const slotRadius = Math.max(8, Math.round(15 * scale));
+  const isCompactSlot = CARD_SLOT_WIDTH * scale < 155;
 
   return (
-    <main className="rounded-[32px] border border-white/10 bg-slate-950/50 p-4 backdrop-blur">
+    <main
+      ref={mainRef}
+      className="planner-scrollbar relative z-0 isolate flex flex-1 overflow-auto p-6"
+      onClick={() => {
+        setSelectedSlotId(null);
+        setSelectedRegionId(null);
+      }}
+      style={{
+        backgroundColor: activeLayout?.theme.binderBackground ?? DEFAULT_THEME.binderBackground,
+        padding: `${CANVAS_PADDING}px`,
+      }}
+    >
       <input
         ref={uploadInputRef}
         className="hidden"
@@ -105,83 +160,65 @@ export function PlannerCanvas({
         type="file"
       />
 
-      <div className="relative overflow-auto pt-8 pb-2">
-        {totalPages > 1 ? (
-          <PlannerCanvasNavigation
-            canGoNextPage={canGoNextPage}
-            canGoPreviousPage={canGoPreviousPage}
-            goToNextPage={() =>
-              setActivePageIndex((index) => Math.min(totalPages - 1, index + 1))
-            }
-            goToPreviousPage={() => setActivePageIndex((index) => Math.max(0, index - 1))}
-          />
-        ) : null}
-
+      <div
+        className="relative m-auto shrink-0"
+        style={{
+          width: `${renderedPageWidth}px`,
+          minWidth: `${renderedPageWidth}px`,
+        }}
+      >
         <div
-          className="relative mx-auto"
+          className="relative grid rounded-2xl border border-black/25 shadow-[0_24px_64px_rgba(0,0,0,0.45)]"
+          onClick={(event) => {
+            event.stopPropagation();
+            setSelectedSlotId(null);
+            setSelectedRegionId(null);
+          }}
           style={{
-            width: `${pageWidth}px`,
-            minWidth: `${pageWidth}px`,
+            backgroundColor: activeLayout?.theme.pageBackground ?? DEFAULT_THEME.pageBackground,
+            gridTemplateColumns: `repeat(${activeTemplate.cols}, minmax(0, 1fr))`,
+            gridTemplateRows: `repeat(${activeTemplate.rows}, minmax(0, 1fr))`,
+            gap: `${renderedGap}px`,
+            padding: `${renderedPadding}px`,
+            width: `${renderedPageWidth}px`,
+            minWidth: `${renderedPageWidth}px`,
+            height: `${renderedPageHeight}px`,
           }}
         >
-          <div
-            className="pointer-events-none absolute z-40 py-1.5 text-sm text-white"
-            style={{
-              top: "-32px",
-              left: `${PAGE_PADDING}px`,
-            }}
-          >
-            Page total {formatPrice(activePageTotal)}
-          </div>
-          <div
-            className="relative grid rounded-[30px] border border-black/15 p-4 shadow-[0_30px_80px_rgba(0,0,0,0.35)]"
-            onClick={() => {
-              setSelectedSlotId(null);
-              setSelectedRegionId(null);
-            }}
-            style={{
-              backgroundColor: activeLayout?.theme.pageBackground ?? DEFAULT_THEME.pageBackground,
-              gridTemplateColumns: `repeat(${activeTemplate.cols}, ${CARD_SLOT_WIDTH}px)`,
-              gridTemplateRows: `repeat(${activeTemplate.rows}, ${CARD_SLOT_HEIGHT}px)`,
-              gap: `${PAGE_GRID_GAP}px`,
-              width: `${pageWidth}px`,
-              minWidth: `${pageWidth}px`,
-              height: `${pageHeight}px`,
-            }}
-          >
-            <PlannerCanvasArtLayer
-              activeLayoutAssets={activeLayoutAssets}
-              activePage={activePage}
-              deleteRegionById={deleteRegionById}
-              selectedRegionId={selectedRegionId}
-              selectedSlotId={selectedSlotId}
-              setSelectedRegionId={setSelectedRegionId}
-              setSelectedSlotId={setSelectedSlotId}
-              startDraggingCursor={startDraggingCursor}
-              stopDraggingCursor={stopDraggingCursor}
-            />
+          <PlannerCanvasArtLayer
+            activeLayoutAssets={activeLayoutAssets}
+            activePage={activePage}
+            deleteRegionById={deleteRegionById}
+            selectedRegionId={selectedRegionId}
+            selectedSlotId={selectedSlotId}
+            setSelectedRegionId={setSelectedRegionId}
+            setSelectedSlotId={setSelectedSlotId}
+            slotRadius={slotRadius}
+            startDraggingCursor={startDraggingCursor}
+            stopDraggingCursor={stopDraggingCursor}
+          />
 
-            <PlannerCanvasSlotGrid
-              activeLayout={activeLayout}
-              activePage={activePage}
-              activeTemplate={activeTemplate}
-              resolvedCardPool={resolvedCardPool}
-              clearSelectedSlot={clearSelectedSlot}
-              clearSlotById={clearSlotById}
-              deleteRegionById={deleteRegionById}
-              editRegionById={editRegionById}
-              handleArtRegionDrop={handleArtRegionDrop}
-              handleCardDrop={handleCardDrop}
-              openSingleSlotCatalogModal={openSingleSlotCatalogModal}
-              occupiedByArt={occupiedByArt}
-              selectedSlotId={selectedSlotId}
-              setSelectedRegionId={setSelectedRegionId}
-              setSelectedSlotId={setSelectedSlotId}
-              startDraggingCursor={startDraggingCursor}
-              stopDraggingCursor={stopDraggingCursor}
-              uploadInputRef={uploadInputRef}
-            />
-          </div>
+          <PlannerCanvasSlotGrid
+            activeLayout={activeLayout}
+            activePage={activePage}
+            activeTemplate={activeTemplate}
+            resolvedCardPool={resolvedCardPool}
+            clearSlotById={clearSlotById}
+            handleArtRegionDrop={handleArtRegionDrop}
+            handleCardDrop={handleCardDrop}
+            isCompactSlot={isCompactSlot}
+            openRecommendations={openRecommendations}
+            openSingleSlotCatalogModal={openSingleSlotCatalogModal}
+            occupiedByArt={occupiedByArt}
+            recommendationPageEligible={recommendationPageEligible}
+            selectedSlotId={selectedSlotId}
+            setSelectedRegionId={setSelectedRegionId}
+            setSelectedSlotId={setSelectedSlotId}
+            slotRadius={slotRadius}
+            startDraggingCursor={startDraggingCursor}
+            stopDraggingCursor={stopDraggingCursor}
+            uploadInputRef={uploadInputRef}
+          />
         </div>
       </div>
     </main>
