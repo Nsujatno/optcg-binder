@@ -9,7 +9,6 @@ import { PagesPanel } from "@/components/planner/pages-panel";
 import { PlannerCanvas } from "@/components/planner/planner-canvas";
 import { PlannerToolbar, type CanvasZoomMode } from "@/components/planner/planner-toolbar";
 import { SetCardsModal } from "@/components/planner/set-cards-modal";
-import { SmallScreenNotice } from "@/components/planner/small-screen-notice";
 import { ToastStack } from "@/components/planner/toast-stack";
 import { usePlannerState } from "@/hooks/use-planner-state";
 import { useToast } from "@/hooks/use-toast";
@@ -62,7 +61,7 @@ export function PlannerApp() {
   }
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-[#181818] text-[#F5F5F5]">
+    <div className="hidden h-screen w-full overflow-hidden bg-[#181818] text-[#F5F5F5] lg:flex">
       <PagesPanel
         activeLayout={planner.activeLayout}
         activeLayoutAssets={planner.activeLayoutAssets}
@@ -210,7 +209,6 @@ export function PlannerApp() {
         open={downloadModalOpen}
       />
       <ToastStack toasts={toasts} dismissToast={dismissToast} />
-      <SmallScreenNotice />
       <input
         ref={planner.importInputRef}
         className="hidden"

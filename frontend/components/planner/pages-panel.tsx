@@ -198,7 +198,10 @@ export function PagesPanel({
   const [pageMenuAnchor, setPageMenuAnchor] = useState<PageMenuAnchor | null>(null);
   const [renameModalOpen, setRenameModalOpen] = useState(false);
   const [deleteBinderModalOpen, setDeleteBinderModalOpen] = useState(false);
-  const [deletePageTargetIndex, setDeletePageTargetIndex] = useState<number | null>(null);
+  const [deletePageTarget, setDeletePageTarget] = useState<{
+    layoutId: string;
+    pageId: string;
+  } | null>(null);
   const [aboutModalOpen, setAboutModalOpen] = useState(false);
 
   const binderMenuRef = useRef<HTMLDivElement | null>(null);
@@ -208,6 +211,13 @@ export function PagesPanel({
   const pageBackground = activeLayout?.theme.pageBackground ?? DEFAULT_THEME.pageBackground;
   const canDeleteBinder = layouts.length > 1;
   const canDeletePage = pages.length > 1;
+  const deletePageIndex =
+    canDeletePage && deletePageTarget && activeLayout?.id === deletePageTarget.layoutId
+      ? pages.findIndex((page) => page.id === deletePageTarget.pageId)
+      : -1;
+  if (deletePageTarget && deletePageIndex === -1) {
+    setDeletePageTarget(null);
+  }
 
   const cardLookup = useMemo(() => {
     const map = new Map<string, CardRecord>();
@@ -325,9 +335,11 @@ export function PagesPanel({
               }`}
               disabled={!canDeletePage}
               onClick={() => {
-                const targetIndex = pageMenuAnchor.index;
+                const page = pages[pageMenuAnchor.index];
                 setPageMenuAnchor(null);
-                setDeletePageTargetIndex(targetIndex);
+                if (activeLayout && page) {
+                  setDeletePageTarget({ layoutId: activeLayout.id, pageId: page.id });
+                }
               }}
               role="menuitem"
               title={canDeletePage ? undefined : "A binder must keep at least one page."}
@@ -685,17 +697,16 @@ export function PagesPanel({
         </div>
       ) : null}
 
-      <DeletePageModal
-        onCancel={() => setDeletePageTargetIndex(null)}
-        onConfirm={() => {
-          if (deletePageTargetIndex !== null) {
-            deletePage(deletePageTargetIndex);
-          }
-          setDeletePageTargetIndex(null);
-        }}
-        open={deletePageTargetIndex !== null}
-        pageNumber={deletePageTargetIndex !== null ? deletePageTargetIndex + 1 : null}
-      />
+      {deletePageIndex !== -1 ? (
+        <DeletePageModal
+          onCancel={() => setDeletePageTarget(null)}
+          onConfirm={() => {
+            deletePage(deletePageIndex);
+            setDeletePageTarget(null);
+          }}
+          pageNumber={deletePageIndex + 1}
+        />
+      ) : null}
 
       <AboutModal onClose={() => setAboutModalOpen(false)} open={aboutModalOpen} />
     </>

@@ -164,6 +164,51 @@ describe("useSlotRecommendations target slot support", () => {
     expect(result.current.recommendationPanelOpen).toBe(true);
     expect(result.current.recommendationEmptyState).toBe(true);
   });
+
+  it.each(["success", "failure"] as const)(
+    "keeps the latest matches when an older request finishes with %s",
+    async (olderOutcome) => {
+      const anchor = makeCard("anchor");
+      const page = makePage("p1", { placements: { "0-0": anchor.id } });
+      const older = Promise.withResolvers<Awaited<ReturnType<typeof getSlotRecommendationsClient>>>();
+      const latestMatch = { ...makeCard("latest"), reason: "Matches the anchor card" };
+      vi.mocked(getSlotRecommendationsClient)
+        .mockReturnValueOnce(older.promise)
+        .mockResolvedValueOnce({ recommendations: [latestMatch], cached: false });
+
+      const { result } = renderHook(() =>
+        useSlotRecommendations({
+          activePage: page,
+          activeTemplate: getTemplate("2x2"),
+          resolvedCardPool: [anchor],
+          selectedSlotId: "0-1",
+          selectedCard: null,
+          setErrorMessage: vi.fn(),
+          placeCardInSlot: vi.fn(),
+          upsertCardSnapshot: vi.fn(),
+        }),
+      );
+
+      act(() => {
+        void result.current.openRecommendations("0-1");
+      });
+      await act(async () => {
+        await result.current.openRecommendations("0-1");
+      });
+      expect(result.current.recommendations).toEqual([latestMatch]);
+
+      await act(async () => {
+        if (olderOutcome === "success") {
+          older.resolve({ recommendations: [], cached: false });
+        } else {
+          older.reject(new Error("The earlier request failed"));
+        }
+      });
+
+      expect(result.current.recommendationPanelOpen).toBe(true);
+      expect(result.current.recommendations).toEqual([latestMatch]);
+    },
+  );
 });
 
 describe("computeCanvasFitScale", () => {

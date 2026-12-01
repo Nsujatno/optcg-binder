@@ -1,10 +1,25 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { PagesPanel } from "@/components/planner/pages-panel";
 import { getTemplate } from "@/lib/planner";
 import { makeCard, makeLayout, makePage } from "@/__tests__/fixtures";
 
 describe("PagesPanel", () => {
+  const dialogPrototype = HTMLDialogElement.prototype;
+  const needsDialogShim = typeof dialogPrototype.showModal !== "function";
+
+  beforeAll(() => {
+    if (!needsDialogShim) return;
+    dialogPrototype.showModal = function () { this.open = true; };
+    dialogPrototype.close = function () { this.open = false; };
+  });
+
+  afterAll(() => {
+    if (!needsDialogShim) return;
+    Reflect.deleteProperty(dialogPrototype, "showModal");
+    Reflect.deleteProperty(dialogPrototype, "close");
+  });
+
   afterEach(() => {
     cleanup();
   });
@@ -49,8 +64,13 @@ describe("PagesPanel", () => {
       ...overrides,
     };
 
-    render(<PagesPanel {...props} />);
-    return props;
+    const { rerender } = render(<PagesPanel {...props} />);
+    return {
+      ...props,
+      rerenderPanel(changes: Partial<typeof props>) {
+        rerender(<PagesPanel {...props} {...changes} />);
+      },
+    };
   }
 
   it("renders wordmark, binder switcher menu actions, and switches binders", () => {
@@ -77,9 +97,38 @@ describe("PagesPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Page 2 actions" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Delete page" }));
 
-    expect(screen.getByText("Delete Page 2?")).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Delete Page 2?" })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete page" }));
     expect(props.deletePage).toHaveBeenCalledWith(1);
+  });
+
+  it("dismisses page deletion if the active binder changes", () => {
+    const { layouts, rerenderPanel, deletePage } = renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: "Page 2 actions" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete page" }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+
+    const otherBinder = { ...layouts[1], pages: [makePage("other-1"), makePage("other-2")] };
+    rerenderPanel({ activeLayout: otherBinder, activeLayoutId: otherBinder.id });
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    rerenderPanel({ activeLayout: layouts[0], activeLayoutId: layouts[0].id });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(deletePage).not.toHaveBeenCalled();
+  });
+
+  it("confirms the original page if another page takes its old position", () => {
+    const { layouts: [activeLayout], rerenderPanel, deletePage } = renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: "Page 2 actions" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete page" }));
+
+    rerenderPanel({
+      activeLayout: { ...activeLayout, pages: [makePage("new-page"), ...activeLayout.pages] },
+    });
+    expect(screen.getByRole("heading", { name: "Delete Page 3?" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Delete page" }));
+    expect(deletePage).toHaveBeenCalledWith(2);
   });
 
   it("disables Delete page on the last remaining page", () => {

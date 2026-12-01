@@ -138,7 +138,7 @@ export function sanitizePageForTemplate(
     sourceTemplate: BinderTemplate,
     targetTemplate: BinderTemplate = sourceTemplate,
 ): BinderPage {
-    const resizeResult = resizePageForTemplate(page, sourceTemplate, targetTemplate);
+    const resizeResult = resizePageForTemplate(page, targetTemplate);
     return resizeResult.canApply ? resizeResult.page : page;
 }
 
@@ -167,13 +167,12 @@ export function doesArtRegionFitTemplate(region: ArtRegion, template: BinderTemp
 
 export function validatePageForTemplate(
     page: BinderPage,
-    sourceTemplate: BinderTemplate,
     template: BinderTemplate,
 ): TemplateResizeValidation {
     const cardCount = countOccupiedSlots(page);
     const templateCapacity = template.rows * template.cols;
     const hasTooManyCards = cardCount > templateCapacity;
-    const resizeResult = resizePageForTemplate(page, sourceTemplate, template);
+    const resizeResult = resizePageForTemplate(page, template);
     const hasOutOfBoundsArt = !resizeResult.canApply;
 
     if (hasTooManyCards) {
@@ -228,15 +227,10 @@ export function validateLayoutForTemplate(
         };
     }
 
-    const sourceTemplate = getTemplate(layout.templateId);
     let maxCardCount = 0;
 
     for (let index = 0; index < layout.pages.length; index += 1) {
-        const validation = validatePageForTemplate(
-            layout.pages[index],
-            sourceTemplate,
-            template,
-        );
+        const validation = validatePageForTemplate(layout.pages[index], template);
         maxCardCount = Math.max(maxCardCount, validation.cardCount);
 
         if (!validation.canApply) {

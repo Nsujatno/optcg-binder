@@ -116,12 +116,11 @@ export function applyTemplateToLayout(
         return layout;
     }
 
-    const sourceTemplate = getTemplate(layout.templateId);
     const targetTemplate = getTemplate(templateId);
     const resizedPages: BinderPage[] = [];
 
     for (const page of layout.pages) {
-        const resizeResult = resizePageForTemplate(page, sourceTemplate, targetTemplate);
+        const resizeResult = resizePageForTemplate(page, targetTemplate);
         if (!resizeResult.canApply) {
             return layout;
         }

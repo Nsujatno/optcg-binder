@@ -90,11 +90,11 @@ describe("SmallScreenNotice", () => {
     cleanup();
   });
 
-  it("renders desktop notice and dismisses on Continue anyway", () => {
+  it("asks users to switch to a larger screen without a bypass", () => {
     render(<SmallScreenNotice />);
 
-    expect(screen.getByText("Best on desktop")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Continue anyway" }));
-    expect(screen.queryByText("Best on desktop")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Switch to a larger screen" })).toBeTruthy();
+    expect(screen.getByText(/at least 1024 pixels wide/)).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

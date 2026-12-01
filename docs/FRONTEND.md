@@ -4,7 +4,7 @@
 Declares the Next.js frontend dependencies (`next`, `react`, `@phosphor-icons/react`, `@vercel/analytics`) and scripts. It is the package boundary for the planner UI application.
 
 ### [frontend/app/page.tsx](C:/Users/natha/one-piece-binder/frontend/app/page.tsx)
-This is the App Router entry page for the site. Its only role is to mount the top-level planner application component.
+This is the App Router entry page for the site. It mounts the planner and the small-screen notice.
 
 ### [frontend/app/layout.tsx](C:/Users/natha/one-piece-binder/frontend/app/layout.tsx)
 Defines the global HTML shell, Geist fonts, and metadata for the Next.js app. It wraps every route and provides the base document structure.
@@ -21,7 +21,7 @@ Renders the Terms of use page linked from the left pages panel footer, with a li
 ## Planner UI
 
 ### [frontend/components/planner-app.tsx](C:/Users/natha/one-piece-binder/frontend/components/planner-app.tsx)
-Top-level client composition component for the planner experience. Renders the full-height three-pane editor shell: left pages panel, center toolbar + canvas desk, always-on right context inspector, all planner modals, toasts, and the small-screen desktop notice.
+Top-level client composition component for the planner experience. Renders the full-height three-pane editor on screens at least 1024 pixels wide, with the left pages panel, center toolbar and canvas, right context inspector, planner modals, and toasts.
 
 ### [frontend/components/planner/pages-panel.tsx](C:/Users/natha/one-piece-binder/frontend/components/planner/pages-panel.tsx)
 Renders the fixed left pages panel with the OPTCG Binder wordmark, the binder switcher dropdown (including New, Rename, Duplicate, and Delete binder actions and modals), live mini page thumbnails showing real cards and Michi art, per-page `⋯` action menus (Duplicate page, Delete page), the Add page button, and footer links (About / credits, Privacy, Terms).
@@ -66,7 +66,7 @@ Confirms permanent deletion of a specific binder page before removing it from th
 Displays One Piece TCG asset attribution, API credits, and local storage notes when opened from the left panel footer.
 
 ### [frontend/components/planner/small-screen-notice.tsx](C:/Users/natha/one-piece-binder/frontend/components/planner/small-screen-notice.tsx)
-Displays a dismissible "Best on desktop" overlay on viewports narrower than 1024px with a Continue anyway action.
+Asks users on viewports narrower than 1024 pixels to switch to a larger screen.
 
 ### [frontend/components/planner/toast-stack.tsx](C:/Users/natha/one-piece-binder/frontend/components/planner/toast-stack.tsx)
 Displays dismissible bottom-right status and error notifications.

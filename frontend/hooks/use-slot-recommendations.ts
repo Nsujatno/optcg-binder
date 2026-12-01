@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { ToastVariant } from "@/hooks/use-toast";
 import { ApiError, getSlotRecommendationsClient } from "@/lib/api-client";
 import type {
@@ -71,6 +71,7 @@ export function useSlotRecommendations({
   const [recommendations, setRecommendations] = useState<SlotRecommendationRecord[]>([]);
   const [emptyState, setEmptyState] = useState(false);
   const [requestedSlotId, setRequestedSlotId] = useState<string | null>(null);
+  const latestRequest = useRef(0);
 
   const placementRecords = useMemo(
     () => buildPlacementRecords(activePage, resolvedCardPool),
@@ -95,6 +96,7 @@ export function useSlotRecommendations({
       return;
     }
 
+    const requestId = ++latestRequest.current;
     setRequestedSlotId(slotId);
     setLoading(true);
     setPanelOpen(true);
@@ -107,10 +109,14 @@ export function useSlotRecommendations({
         templateId: activeTemplate.id,
         placements: placementRecords,
       });
+      if (requestId !== latestRequest.current) return;
+
       setRecommendations(payload.recommendations);
       setEmptyState(payload.recommendations.length === 0);
       setErrorMessage("");
     } catch (error) {
+      if (requestId !== latestRequest.current) return;
+
       setRequestedSlotId(null);
       setPanelOpen(false);
       setRecommendations([]);
@@ -124,8 +130,19 @@ export function useSlotRecommendations({
         setErrorMessage("Could not load matches right now.");
       }
     } finally {
-      setLoading(false);
+      if (requestId === latestRequest.current) {
+        setLoading(false);
+      }
     }
+  }
+
+  function closeRecommendations() {
+    latestRequest.current += 1;
+    setRequestedSlotId(null);
+    setLoading(false);
+    setPanelOpen(false);
+    setRecommendations([]);
+    setEmptyState(false);
   }
 
   function applyRecommendation(cardId: string) {
@@ -158,11 +175,7 @@ export function useSlotRecommendations({
     }
 
     placeCardInSlot(selectedSlotId, cardId);
-    setRequestedSlotId(null);
-    setLoading(false);
-    setPanelOpen(false);
-    setRecommendations([]);
-    setEmptyState(false);
+    closeRecommendations();
   }
 
   return {
@@ -173,13 +186,7 @@ export function useSlotRecommendations({
     recommendationPageEligible: pageEligible,
     recommendationFeatureEligible: featureEligible,
     openRecommendations,
-    closeRecommendations: () => {
-      setRequestedSlotId(null);
-      setLoading(false);
-      setPanelOpen(false);
-      setRecommendations([]);
-      setEmptyState(false);
-    },
+    closeRecommendations,
     applyRecommendation,
   };
 }
