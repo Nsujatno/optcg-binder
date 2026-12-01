@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ToastVariant } from "@/hooks/use-toast";
 import { getCardsBySetClient, getFilteredCardsClient, getSetsClient } from "@/lib/api-client";
 import type { CardRecord, SetRecord } from "@/lib/types";
@@ -10,6 +10,7 @@ export function useCatalogFetch(onError?: (message: string, variant?: ToastVaria
   const [cardsBySetId, setCardsBySetId] = useState<Record<string, CardRecord[]>>({});
   const [loadingBySetId, setLoadingBySetId] = useState<Record<string, boolean>>({});
   const [setLoading, setSetLoading] = useState(false);
+  const pendingCards = useRef(new Map<string, Promise<number | undefined>>());
 
   const setErrorMessage = useCallback(
     (message: string, variant: ToastVariant = "error") => {
@@ -50,54 +51,38 @@ export function useCatalogFetch(onError?: (message: string, variant?: ToastVaria
 
   const allLoadedCards = useMemo(() => Object.values(cardsBySetId).flat(), [cardsBySetId]);
 
-  async function ensureSetCardsLoaded(setId: string) {
-    if (cardsBySetId[setId] || loadingBySetId[setId]) {
-      return;
-    }
+  function loadCards(
+    sourceId: string,
+    requestCards: () => Promise<{ cards: CardRecord[] }>,
+    errorMessage: string,
+  ) {
+    const cached = cardsBySetId[sourceId];
+    if (cached) return Promise.resolve(cached.length);
 
-    setLoadingBySetId((current) => ({
-      ...current,
-      [setId]: true,
-    }));
-    try {
-      const payload = await getCardsBySetClient(setId);
-      setCardsBySetId((current) => ({
-        ...current,
-        [setId]: payload.cards,
-      }));
-    } catch {
-      setErrorMessage("Could not load cards for that set right now.");
-    } finally {
-      setLoadingBySetId((current) => ({
-        ...current,
-        [setId]: false,
-      }));
-    }
+    const pending = pendingCards.current.get(sourceId);
+    if (pending) return pending;
+
+    setLoadingBySetId((current) => ({ ...current, [sourceId]: true }));
+    const request = requestCards().then(({ cards }) => {
+      setCardsBySetId((current) => ({ ...current, [sourceId]: cards }));
+      return cards.length;
+    }).catch(() => {
+      setErrorMessage(errorMessage);
+      return undefined;
+    }).finally(() => {
+      pendingCards.current.delete(sourceId);
+      setLoadingBySetId((current) => ({ ...current, [sourceId]: false }));
+    });
+    pendingCards.current.set(sourceId, request);
+    return request;
   }
 
-  async function ensureNameSearchLoaded(sourceId: string, cardName: string) {
-    if (cardsBySetId[sourceId] || loadingBySetId[sourceId]) {
-      return;
-    }
+  function ensureSetCardsLoaded(setId: string) {
+    return loadCards(setId, () => getCardsBySetClient(setId), "Could not load cards for that set right now.");
+  }
 
-    setLoadingBySetId((current) => ({
-      ...current,
-      [sourceId]: true,
-    }));
-    try {
-      const payload = await getFilteredCardsClient(cardName);
-      setCardsBySetId((current) => ({
-        ...current,
-        [sourceId]: payload.cards,
-      }));
-    } catch {
-      setErrorMessage("Could not search cards right now.");
-    } finally {
-      setLoadingBySetId((current) => ({
-        ...current,
-        [sourceId]: false,
-      }));
-    }
+  function ensureNameSearchLoaded(sourceId: string, cardName: string) {
+    return loadCards(sourceId, () => getFilteredCardsClient(cardName), "Could not search cards right now.");
   }
 
   return {

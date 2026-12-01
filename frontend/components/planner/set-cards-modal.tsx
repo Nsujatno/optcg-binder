@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Check, MagnifyingGlass, X } from "@phosphor-icons/react";
 import type { PlannerState } from "@/hooks/use-planner-state";
+import { analyticsAttributes } from "@/lib/analytics";
 import { formatPrice, groupSetsByCategory } from "@/lib/planner";
 
 // How many cards to render initially and to reveal each time the user scrolls near the end.
@@ -211,12 +212,14 @@ export function SetCardsModal({
             <input
               aria-label="Search cards by name"
               className="ui-focus-ring h-9 w-full rounded-md border border-[#313131] bg-[#1F1F1F] pr-3 pl-9 body-6 text-[#F5F5F5] placeholder:text-[#737373]"
+              data-ph-no-autocapture=""
               onChange={(event) => setModalSearch(event.target.value)}
               placeholder="Search cards by name"
               value={modalSearch}
             />
           </div>
           <button
+            {...analyticsAttributes("search-cards")}
             className="ui-focus-ring ui-transition flex h-9 shrink-0 items-center gap-2 rounded-md border border-[#313131] bg-[#1F1F1F] px-4 button-sm text-[#F5F5F5] hover:bg-[#272727] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
             disabled={!modalSearch.trim()}
             type="submit"
@@ -237,6 +240,7 @@ export function SetCardsModal({
                   return (
                     <button
                       key={set.id}
+                      {...analyticsAttributes("filter-cards")}
                       className={`ui-focus-ring ui-transition flex w-full items-center gap-2 rounded-md px-2 py-2 text-left body-5 ${
                         isActive
                           ? "bg-[#272727] text-[#F5F5F5]"
@@ -306,6 +310,7 @@ export function SetCardsModal({
                   return (
                     <button
                       key={card.id}
+                      {...(catalogMode === "single-slot" ? analyticsAttributes("place-card") : {})}
                       aria-pressed={catalogMode === "bulk" ? isSelected : undefined}
                       className={`ui-focus-ring ui-transition relative rounded-lg border p-2 text-left ${
                         isSelected
@@ -382,7 +387,7 @@ export function SetCardsModal({
               {selectedSet || searchQueryLabel ? (
                 <>
                   <span aria-hidden="true" className="h-4 w-px bg-[#313131]" />
-                  <p className="truncate caption-2 text-[#A3A3A3]">
+                  <p className="truncate caption-2 text-[#A3A3A3]" data-ph-no-autocapture="">
                     {selectedSet ? `${selectedSet.code} · ${selectedSet.name}` : searchQueryLabel}
                   </p>
                 </>
@@ -397,6 +402,7 @@ export function SetCardsModal({
                 Cancel
               </button>
               <button
+                {...analyticsAttributes("add-cards-to-page")}
                 className="ui-focus-ring ui-transition flex h-8 items-center justify-center rounded-md bg-[#FFFFFF] px-3 button-sm text-[#000000] hover:bg-[#E5E5E5] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
                 disabled={!selectedCardIds.length}
                 onClick={handleConfirm}

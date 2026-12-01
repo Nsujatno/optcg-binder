@@ -1,6 +1,7 @@
 "use client";
 
 import type { BinderLayout, BinderPage, CardRecord } from "@/lib/types";
+import { captureAnalytics } from "@/lib/analytics";
 import { API_BASE_URL } from "@/lib/api-client";
 import { computeArtDraw } from "@/lib/art-transform";
 import { DEFAULT_THEME } from "@/lib/types";
@@ -27,6 +28,11 @@ type DownloadBinderImagesArgs = {
 
 const SLOT_RADIUS = 15;
 const REGION_RADIUS = 24;
+const exportScopes = {
+  "current-page": "current_page",
+  "current-binder": "current_binder",
+  "all-binders": "all_binders",
+} as const;
 
 export async function downloadBinderImages({
   layouts,
@@ -50,25 +56,59 @@ export async function downloadBinderImages({
           );
 
   const imageCache = new Map<string, HTMLImageElement>();
+  const pagesByBinder = new Map<BinderLayout, number>();
   let downloadCount = 0;
+  let completed = false;
 
-  for (const target of targets) {
-    if (!target.page) {
-      continue;
+  try {
+    for (const target of targets) {
+      if (!target.page) {
+        continue;
+      }
+
+      const canvas = await renderBinderPage({
+        layout: target.layout,
+        page: target.page,
+        cards,
+        imageCache,
+      });
+      await downloadCanvas(
+        canvas,
+        `${slugify(target.layout.name)}-page-${target.pageIndex + 1}.png`,
+      );
+      downloadCount += 1;
+      pagesByBinder.set(target.layout, (pagesByBinder.get(target.layout) ?? 0) + 1);
+      await pause(80);
     }
+    completed = downloadCount === targets.length;
+  } finally {
+    if (downloadCount) {
+      const properties = {
+        export_format: "png" as const,
+        export_scope: exportScopes[scope],
+        export_status: completed ? "complete" as const : "partial" as const,
+      };
+      const layoutId = scope === "all-binders" ? undefined : getTemplate(activeLayout.templateId).id;
+      captureAnalytics("page_downloaded", {
+        ...properties,
+        page_layout: layoutId,
+        quantity: downloadCount,
+        is_bulk: scope !== "current-page",
+      });
 
-    const canvas = await renderBinderPage({
-      layout: target.layout,
-      page: target.page,
-      cards,
-      imageCache,
-    });
-    await downloadCanvas(
-      canvas,
-      `${slugify(target.layout.name)}-page-${target.pageIndex + 1}.png`,
-    );
-    downloadCount += 1;
-    await pause(80);
+      if (scope !== "current-page") {
+        const fullyExportedBinders = [...pagesByBinder].filter(([layout, count]) => count === layout.pages.length);
+        if (fullyExportedBinders.length) {
+          captureAnalytics("binder_downloaded", {
+            ...properties,
+            binder_layout: layoutId,
+            quantity: fullyExportedBinders.length,
+            page_count: fullyExportedBinders.reduce((count, [, pages]) => count + pages, 0),
+            is_bulk: scope === "all-binders",
+          });
+        }
+      }
+    }
   }
 
   return { downloadCount };

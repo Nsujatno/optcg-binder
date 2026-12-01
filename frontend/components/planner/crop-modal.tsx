@@ -12,6 +12,7 @@ import {
 import { ArtImage } from "@/components/planner/art-image";
 import { useArtGestures } from "@/hooks/use-art-gestures";
 import type { PlannerState } from "@/hooks/use-planner-state";
+import { analyticsAttributes } from "@/lib/analytics";
 import { canPlaceArtRegion } from "@/lib/art-region-placement";
 import {
   clampCrop,
@@ -541,6 +542,7 @@ export function CropModal({
             <button
               className="ui-focus-ring ui-transition flex h-8 flex-1 items-center justify-center rounded-md bg-[#FFFFFF] px-3 button-sm text-[#000000] hover:bg-[#E5E5E5] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
               disabled={!spanIsValid}
+              {...analyticsAttributes("save-michi-art")}
               onClick={confirmCropPlacement}
               type="button"
             >

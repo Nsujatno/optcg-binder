@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   description:
     "Plan One Piece TCG binders with drag and drop cards, custom colors, and Michi art.",
   icons: {
-    icon: "/test.png",
+    icon: "/favicon.svg",
   },
 };
 

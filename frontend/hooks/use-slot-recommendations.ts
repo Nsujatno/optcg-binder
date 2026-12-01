@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import type { ToastVariant } from "@/hooks/use-toast";
+import { captureAnalytics, type AnalyticsCard } from "@/lib/analytics";
 import { ApiError, getSlotRecommendationsClient } from "@/lib/api-client";
 import type {
   BinderPage,
@@ -19,7 +20,7 @@ type UseSlotRecommendationsArgs = {
   selectedSlotId: string | null;
   selectedCard: CardRecord | null;
   setErrorMessage: (message: string, variant?: ToastVariant) => void;
-  placeCardInSlot: (slotId: string, cardId: string) => void;
+  placeCardInSlot: (slotId: string, cardId: string, actionSource: "visual_match", card?: AnalyticsCard) => void;
   upsertCardSnapshot: (card: CardRecord) => void;
 };
 
@@ -114,6 +115,10 @@ export function useSlotRecommendations({
       setRecommendations(payload.recommendations);
       setEmptyState(payload.recommendations.length === 0);
       setErrorMessage("");
+      captureAnalytics("visual_matches_loaded", {
+        page_layout: activeTemplate.id,
+        result_count: payload.recommendations.length,
+      });
     } catch (error) {
       if (requestId !== latestRequest.current) return;
 
@@ -174,7 +179,7 @@ export function useSlotRecommendations({
       });
     }
 
-    placeCardInSlot(selectedSlotId, cardId);
+    placeCardInSlot(selectedSlotId, cardId, "visual_match", selectedRecommendation);
     closeRecommendations();
   }
 

@@ -2,9 +2,10 @@
 
 import { ChangeEvent, DragEvent, useRef, useState } from "react";
 import type { LayoutManager } from "@/hooks/use-layout-manager";
+import { captureAnalytics } from "@/lib/analytics";
 import { canPlaceArtRegion } from "@/lib/art-region-placement";
 import { DEFAULT_ART_TRANSFORM } from "@/lib/art-transform";
-import { CropDraft, createId, fileToAsset } from "@/lib/planner";
+import { CropDraft, createId, fileToAsset, getTemplate } from "@/lib/planner";
 import type { ArtRegion, UploadedAsset } from "@/lib/types";
 
 function toCropDraft(region: ArtRegion, asset: UploadedAsset): CropDraft {
@@ -18,6 +19,14 @@ function toCropDraft(region: ArtRegion, asset: UploadedAsset): CropDraft {
     flipH: region.flipH,
     fitMode: region.fitMode,
     editingRegionId: region.id,
+  };
+}
+
+function artOptions(region: ArtRegion) {
+  return {
+    row_span: Number.isInteger(region.rowSpan) ? region.rowSpan : undefined,
+    column_span: Number.isInteger(region.colSpan) ? region.colSpan : undefined,
+    fit_mode: region.fitMode === "fill" || region.fitMode === "contain" ? region.fitMode : undefined,
   };
 }
 
@@ -82,7 +91,7 @@ export function useArtPlacement(layout: LayoutManager, setErrorMessage: (value: 
       locked: true,
     };
 
-    layout.updateActiveLayout((activeLayout) => {
+    const updated = layout.updateActiveLayout((activeLayout) => {
       const hasAsset = activeLayout.assets.some((asset) => asset.id === cropDraft.asset.id);
       return {
         ...activeLayout,
@@ -109,6 +118,24 @@ export function useArtPlacement(layout: LayoutManager, setErrorMessage: (value: 
     layout.setSelectedRegionId(nextRegion.id);
     setCropDraft(null);
     setErrorMessage("");
+
+    if (!updated) return;
+    const properties = { page_layout: getTemplate(updated.after.templateId).id, ...artOptions(nextRegion) };
+    if (!cropDraft.editingRegionId) {
+      captureAnalytics("michi_art_added", { ...properties, quantity: 1, is_bulk: false });
+      return;
+    }
+
+    const original = updated.before.pages[layout.activePageIndex]?.artRegions.find((region) => region.id === nextRegion.id);
+    if (original && (
+      original.originRow !== nextRegion.originRow || original.originCol !== nextRegion.originCol ||
+      original.rowSpan !== nextRegion.rowSpan || original.colSpan !== nextRegion.colSpan ||
+      original.fitMode !== nextRegion.fitMode || original.crop.x !== nextRegion.crop.x ||
+      original.crop.y !== nextRegion.crop.y || original.zoom !== nextRegion.zoom ||
+      original.rotation !== nextRegion.rotation || original.flipH !== nextRegion.flipH
+    )) {
+      captureAnalytics("page_customized", { ...properties, customization_type: "michi_art_edited" });
+    }
   }
 
   function handleArtRegionDrop(event: DragEvent<HTMLElement>, targetSlotId: string) {
@@ -147,7 +174,7 @@ export function useArtPlacement(layout: LayoutManager, setErrorMessage: (value: 
       return;
     }
 
-    layout.updateActivePage((page) => ({
+    const updated = layout.updateActivePage((page) => ({
       ...page,
       artRegions: page.artRegions.map((item) =>
         item.id === region.id
@@ -162,6 +189,15 @@ export function useArtPlacement(layout: LayoutManager, setErrorMessage: (value: 
     layout.setSelectedRegionId(region.id);
     layout.setSelectedSlotId(targetSlotId);
     setErrorMessage("");
+
+    const original = updated?.before.pages[layout.activePageIndex].artRegions.find((item) => item.id === regionId);
+    if (updated && original && (original.originRow !== nextOriginRow || original.originCol !== nextOriginCol)) {
+      captureAnalytics("page_customized", {
+        page_layout: getTemplate(updated.after.templateId).id,
+        customization_type: "michi_art_moved",
+        ...artOptions(region),
+      });
+    }
   }
 
   function editSelectedRegion() {
@@ -210,25 +246,26 @@ export function useArtPlacement(layout: LayoutManager, setErrorMessage: (value: 
   }
 
   function deleteSelectedRegion() {
-    if (!layout.selectedRegion) {
-      return;
-    }
-
-    layout.updateActivePage((page) => ({
-      ...page,
-      artRegions: page.artRegions.filter((region) => region.id !== layout.selectedRegion?.id),
-    }));
-    layout.setSelectedRegionId(null);
+    if (layout.selectedRegion) deleteRegionById(layout.selectedRegion.id);
   }
 
   function deleteRegionById(regionId: string) {
-    layout.updateActivePage((page) => ({
+    const updated = layout.updateActivePage((page) => ({
       ...page,
       artRegions: page.artRegions.filter((region) => region.id !== regionId),
     }));
 
     if (layout.selectedRegionId === regionId) {
       layout.setSelectedRegionId(null);
+    }
+
+    const removed = updated?.before.pages[layout.activePageIndex].artRegions.find((region) => region.id === regionId);
+    if (updated && removed) {
+      captureAnalytics("page_customized", {
+        page_layout: getTemplate(updated.after.templateId).id,
+        customization_type: "michi_art_removed",
+        ...artOptions(removed),
+      });
     }
   }
 

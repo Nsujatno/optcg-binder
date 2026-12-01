@@ -2,6 +2,7 @@
 
 import { Info, Sparkle, X } from "@phosphor-icons/react";
 import type { PlannerState } from "@/hooks/use-planner-state";
+import { analyticsAttributes } from "@/lib/analytics";
 import { formatPrice } from "@/lib/planner";
 
 type EmptySlotPanelProps = Pick<
@@ -68,6 +69,7 @@ export function EmptySlotPanel({
           {!recommendationPanelOpen ? (
             <button
               className="ui-focus-ring ui-transition flex h-8 w-full items-center justify-center gap-2 rounded-md border border-[#313131] bg-[#1F1F1F] px-3 button-sm text-[#F5F5F5] hover:bg-[#272727] active:scale-[0.98]"
+              {...analyticsAttributes("request-visual-matches")}
               onClick={() => void openRecommendations()}
               type="button"
             >
@@ -105,6 +107,7 @@ export function EmptySlotPanel({
               {recommendations.map((recommendation) => (
                 <button
                   key={recommendation.id}
+                  {...analyticsAttributes("apply-visual-match")}
                   className="ui-focus-ring ui-transition flex w-full gap-3 rounded-lg border border-[#313131] bg-[#1F1F1F] p-3 text-left hover:border-[#F5F5F5]/60 hover:bg-[#272727] active:scale-[0.99]"
                   onClick={() => applyRecommendation(recommendation.id)}
                   type="button"

@@ -32,6 +32,7 @@ export function ArtImage({ asset, transform, boxW, boxH, className }: ArtImagePr
     <img
       alt={asset.name}
       className={`absolute max-w-none select-none ${className ?? ""}`}
+      data-ph-no-autocapture=""
       draggable={false}
       src={asset.src}
       style={{

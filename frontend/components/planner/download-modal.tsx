@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { DownloadSimple, X } from "@phosphor-icons/react";
+import { analyticsAttributes } from "@/lib/analytics";
 import type { DownloadScope } from "@/lib/binder-export";
 
 type DownloadModalProps = {
@@ -13,21 +14,25 @@ type DownloadModalProps = {
 
 const downloadOptions: Array<{
   scope: DownloadScope;
+  action: string;
   label: string;
   description: string;
 }> = [
   {
     scope: "current-page",
+    action: "download-page",
     label: "This page",
     description: "Download the active page as a single PNG image.",
   },
   {
     scope: "current-binder",
+    action: "download-binder",
     label: "This binder",
     description: "Download every page in the active binder as separate PNG files.",
   },
   {
     scope: "all-binders",
+    action: "download-all-binders",
     label: "All binders",
     description: "Download every page from every binder as separate PNG files.",
   },
@@ -91,6 +96,7 @@ export function DownloadModal({
           {downloadOptions.map((option) => (
             <button
               key={option.scope}
+              {...analyticsAttributes(option.action)}
               className="ui-focus-ring ui-transition flex w-full items-center justify-between gap-4 rounded-lg border border-[#313131] bg-[#1F1F1F] p-4 text-left hover:border-[#525252] hover:bg-[#272727] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
               disabled={downloading}
               onClick={() => onDownload(option.scope)}

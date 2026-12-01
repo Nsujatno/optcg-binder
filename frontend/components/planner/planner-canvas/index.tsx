@@ -156,6 +156,7 @@ export function PlannerCanvas({
         ref={uploadInputRef}
         className="hidden"
         accept="image/*"
+        data-ph-no-autocapture=""
         onChange={handleUploadImage}
         type="file"
       />

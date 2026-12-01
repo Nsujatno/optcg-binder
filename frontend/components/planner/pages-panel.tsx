@@ -18,6 +18,7 @@ import { ArtImage } from "@/components/planner/art-image";
 import { AboutModal } from "@/components/planner/about-modal";
 import { DeletePageModal } from "@/components/planner/delete-page-modal";
 import type { PlannerState } from "@/hooks/use-planner-state";
+import { analyticsAttributes } from "@/lib/analytics";
 import {
   CARD_SLOT_HEIGHT,
   CARD_SLOT_WIDTH,
@@ -314,6 +315,7 @@ export function PagesPanel({
             style={{ top: `${pageMenuAnchor.top}px`, left: `${pageMenuAnchor.left}px` }}
           >
             <button
+              {...analyticsAttributes("duplicate-page")}
               className="ui-focus-ring ui-transition flex w-full items-center gap-2 rounded px-2 py-2 text-left body-5 text-[#F5F5F5] hover:bg-[#272727]"
               onClick={() => {
                 const targetIndex = pageMenuAnchor.index;
@@ -418,6 +420,7 @@ export function PagesPanel({
                 <div aria-hidden="true" className="my-1 h-px bg-[#313131]" />
 
                 <button
+                  {...analyticsAttributes("create-binder")}
                   className="ui-focus-ring ui-transition flex w-full items-center gap-2 rounded px-2 py-2 text-left body-5 text-[#F5F5F5] hover:bg-[#272727]"
                   onClick={() => {
                     setBinderMenuOpen(false);
@@ -441,6 +444,7 @@ export function PagesPanel({
                 </button>
 
                 <button
+                  {...analyticsAttributes("duplicate-binder")}
                   className="ui-focus-ring ui-transition flex w-full items-center gap-2 rounded px-2 py-2 text-left body-5 text-[#F5F5F5] hover:bg-[#272727]"
                   onClick={() => {
                     setBinderMenuOpen(false);
@@ -552,6 +556,7 @@ export function PagesPanel({
 
         <div className="shrink-0 border-t border-[#313131] p-3">
           <button
+            {...analyticsAttributes("add-page")}
             className="ui-focus-ring ui-transition flex h-8 w-full items-center justify-center gap-2 rounded-md border border-[#313131] bg-[#1F1F1F] px-3 button-sm text-[#F5F5F5] hover:bg-[#272727] active:scale-[0.98]"
             onClick={addPage}
             type="button"
@@ -571,12 +576,14 @@ export function PagesPanel({
           </button>
           <div className="flex items-center gap-3">
             <Link
+              {...analyticsAttributes("open-privacy")}
               className="ui-focus-ring ui-transition rounded caption-5 text-[#A3A3A3] hover:text-[#F5F5F5]"
               href="/privacy"
             >
               Privacy
             </Link>
             <Link
+              {...analyticsAttributes("open-terms")}
               className="ui-focus-ring ui-transition rounded caption-5 text-[#A3A3A3] hover:text-[#F5F5F5]"
               href="/terms"
             >
@@ -623,6 +630,7 @@ export function PagesPanel({
               <input
                 autoFocus
                 className="ui-focus-ring h-9 w-full rounded-md border border-[#313131] bg-[#1F1F1F] px-3 body-6 text-[#F5F5F5] placeholder:text-[#737373]"
+                data-ph-no-autocapture=""
                 onChange={(event) => setRenameDraft(event.target.value)}
                 placeholder={activeLayout?.name ?? "Binder name"}
                 value={renameDraft}
@@ -636,6 +644,7 @@ export function PagesPanel({
                   Cancel
                 </button>
                 <button
+                  {...analyticsAttributes("rename-binder")}
                   className="ui-focus-ring ui-transition flex h-8 items-center justify-center rounded-md bg-[#FFFFFF] px-3 button-sm text-[#000000] hover:bg-[#E5E5E5] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
                   disabled={!renameDraft.trim()}
                   type="submit"
@@ -686,6 +695,7 @@ export function PagesPanel({
                 Cancel
               </button>
               <button
+                {...analyticsAttributes("delete-binder")}
                 className="ui-focus-ring ui-transition flex h-8 items-center justify-center rounded-md bg-rose-600 px-3 button-sm text-white hover:bg-rose-500 active:scale-[0.98]"
                 onClick={confirmDeleteBinder}
                 type="button"

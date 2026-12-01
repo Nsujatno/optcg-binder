@@ -13,6 +13,7 @@ import { ArtImage } from "@/components/planner/art-image";
 import { EmptySlotPanel } from "@/components/planner/empty-slot-panel";
 import { ThemeColorControl } from "@/components/planner/theme-color-control";
 import type { PlannerState } from "@/hooks/use-planner-state";
+import { analyticsAttributes } from "@/lib/analytics";
 import {
   BINDER_BACKGROUNDS,
   formatPrice,
@@ -192,7 +193,7 @@ export function InspectorSidebar({
                     transform={selectedRegion}
                   />
                 </div>
-                <p className="mt-3 truncate body-5 text-[#F5F5F5]">{selectedAsset.name}</p>
+                <p className="mt-3 truncate body-5 text-[#F5F5F5]" data-ph-no-autocapture="">{selectedAsset.name}</p>
                 <p className="mt-1 caption-5 text-[#A3A3A3]">
                   Span: {selectedRegion.colSpan} × {selectedRegion.rowSpan} slots
                 </p>
@@ -206,6 +207,7 @@ export function InspectorSidebar({
             <div className="space-y-2">
               <button
                 className="ui-focus-ring ui-transition flex h-8 w-full items-center justify-center gap-2 rounded-md bg-[#FFFFFF] px-3 button-sm text-[#000000] hover:bg-[#E5E5E5] active:scale-[0.98]"
+                {...analyticsAttributes("edit-michi-art")}
                 onClick={editSelectedRegion}
                 type="button"
               >
@@ -252,6 +254,7 @@ export function InspectorSidebar({
             <div className="space-y-2">
               <button
                 className="ui-focus-ring ui-transition flex h-8 w-full items-center justify-center gap-2 rounded-md border border-[#313131] bg-[#1F1F1F] px-3 button-sm text-[#F5F5F5] hover:bg-[#272727] active:scale-[0.98]"
+                {...analyticsAttributes("replace-card")}
                 onClick={() => openSingleSlotCatalogModal(selectedSlotId)}
                 type="button"
               >
@@ -261,6 +264,7 @@ export function InspectorSidebar({
 
               <button
                 className="ui-focus-ring ui-transition flex h-8 w-full items-center justify-center gap-2 rounded-md border border-[#313131] bg-[#1F1F1F] px-3 button-sm text-rose-400 hover:border-rose-400/40 hover:bg-rose-500/10 active:scale-[0.98]"
+                {...analyticsAttributes("remove-card")}
                 onClick={clearSelectedSlot}
                 type="button"
               >
@@ -276,6 +280,7 @@ export function InspectorSidebar({
             <div className="space-y-2">
               <button
                 className="ui-focus-ring ui-transition flex h-8 w-full items-center justify-center gap-2 rounded-md bg-[#FFFFFF] px-3 button-sm text-[#000000] hover:bg-[#E5E5E5] active:scale-[0.98]"
+                {...analyticsAttributes("add-card")}
                 onClick={() => openSingleSlotCatalogModal(selectedSlotId)}
                 type="button"
               >
@@ -285,6 +290,7 @@ export function InspectorSidebar({
 
               <button
                 className="ui-focus-ring ui-transition flex h-8 w-full items-center justify-center gap-2 rounded-md border border-[#313131] bg-[#1F1F1F] px-3 button-sm text-[#F5F5F5] hover:bg-[#272727] active:scale-[0.98]"
+                {...analyticsAttributes("upload-michi-art")}
                 onClick={onTriggerUploadArt}
                 type="button"
               >

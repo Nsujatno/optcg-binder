@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="7" fill="#181818"/>
+  <!-- the card, slightly turned, behind the hat -->
+  <rect x="8" y="3" width="16" height="26" rx="2.5" fill="#262626" stroke="#F5F5F5" stroke-width="2" transform="rotate(-10 16 16)"/>
+  <!-- tilted hat lying on the card -->
+  <ellipse cx="16" cy="18.5" rx="13" ry="7.75" fill="#F5F5F5" stroke="#181818" stroke-width="2.5" paint-order="stroke"/>
+  <ellipse cx="16.5" cy="18.5" rx="8" ry="5" fill="#D4D4D4"/>
+  <ellipse cx="16" cy="16.4" rx="7" ry="4.8" fill="#F43F5E"/>
+  <ellipse cx="16" cy="14" rx="7" ry="4.6" fill="#F5F5F5"/>
+</svg>

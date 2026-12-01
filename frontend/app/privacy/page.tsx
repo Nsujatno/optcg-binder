@@ -38,8 +38,9 @@ export default function PrivacyPage() {
         <section className="space-y-2">
           <h2 className="title-2 text-[#F5F5F5]">Analytics</h2>
           <p className="body-6 text-[#A3A3A3]">
-            This site uses Vercel Analytics to measure anonymous usage counts such as page visits
-            and basic binder actions. No personal account information is collected.
+            This site uses Vercel Analytics and PostHog to measure visits and planner usage.
+            PostHog stores a random identifier in your browser to recognize return visits.
+            PostHog events exclude binder names, search text, and uploaded images.
           </p>
         </section>
       </article>
