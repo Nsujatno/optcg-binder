@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Image as ImageIcon, Plus, Sparkle, X } from "@phosphor-icons/react";
 import type { PlannerState } from "@/hooks/use-planner-state";
+import { analyticsAttributes, captureAnalytics, catalogCardProperties } from "@/lib/analytics";
 import { DEFAULT_THEME } from "@/lib/types";
 import { matchesCardPlacementId, slotKey, slotLabel } from "@/lib/planner";
 
@@ -134,6 +135,7 @@ export function PlannerCanvasSlotGrid({
           }}
         >
           <button
+            {...(placedCard ? analyticsAttributes("view-card") : {})}
             aria-label={
               placedCard
                 ? `${placedCard.name} at ${slotLabel(row, col)}`
@@ -162,6 +164,13 @@ export function PlannerCanvasSlotGrid({
 
               setSelectedSlotId(key);
               setSelectedRegionId(artRegion?.id ?? null);
+              if (placedCard && !artRegion) {
+                captureAnalytics("card_viewed", {
+                  ...catalogCardProperties(placedCard),
+                  page_layout: activeTemplate.id,
+                  action_source: "canvas",
+                });
+              }
             }}
             onDragEnd={() => {
               setHoveredSlotId(null);
@@ -216,6 +225,7 @@ export function PlannerCanvasSlotGrid({
               } ${isHovered ? "opacity-100" : "opacity-0"}`}
             >
               <button
+                {...analyticsAttributes("add-card")}
                 className={`ui-focus-ring ui-transition flex w-full max-w-[148px] items-center justify-center whitespace-nowrap rounded-md border border-black/15 bg-[#FFFFFF] button-xsm text-[#000000] shadow hover:bg-[#E5E5E5] active:scale-[0.98] ${
                   isCompactSlot ? "h-7 gap-1 px-2" : "h-8 gap-2 px-3"
                 } ${
@@ -236,6 +246,7 @@ export function PlannerCanvasSlotGrid({
               </button>
 
               <button
+                {...analyticsAttributes("upload-michi-art")}
                 className={`ui-focus-ring ui-transition flex w-full max-w-[148px] items-center justify-center whitespace-nowrap rounded-md border border-[#313131] bg-[#181818]/95 button-xsm text-[#F5F5F5] shadow hover:bg-[#272727] active:scale-[0.98] ${
                   isCompactSlot ? "h-7 gap-1 px-2" : "h-8 gap-2 px-3"
                 } ${
@@ -258,6 +269,7 @@ export function PlannerCanvasSlotGrid({
               {recommendationPageEligible ? (
                 <button
                   aria-label="What matches?"
+                  {...analyticsAttributes("request-visual-matches")}
                   className={`ui-focus-ring ui-transition flex w-full max-w-[148px] items-center justify-center whitespace-nowrap rounded-md border border-[#313131] bg-[#181818]/95 button-xsm text-[#F5F5F5] shadow hover:bg-[#272727] active:scale-[0.98] ${
                     isCompactSlot ? "h-7 gap-1 px-2" : "h-8 gap-2 px-3"
                   } ${
@@ -290,6 +302,7 @@ export function PlannerCanvasSlotGrid({
             >
               <button
                 aria-label="Remove card from slot"
+                {...analyticsAttributes("remove-card")}
                 className="ui-focus-ring ui-transition flex h-7 w-7 items-center justify-center rounded-md border border-[#313131] bg-[#181818]/90 text-[#F5F5F5] hover:border-rose-400/60 hover:bg-rose-600 hover:text-white active:scale-[0.98]"
                 onMouseDown={(event) => {
                   event.preventDefault();

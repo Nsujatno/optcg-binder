@@ -14,6 +14,7 @@ import {
   Trash,
   UploadSimple,
 } from "@phosphor-icons/react";
+import { analyticsAttributes } from "@/lib/analytics";
 import { formatPrice, type TemplateResizeValidation } from "@/lib/planner";
 import {
   BINDER_TEMPLATES,
@@ -222,6 +223,7 @@ export function PlannerToolbar({
                 return (
                   <button
                     key={template.id}
+                    {...analyticsAttributes("change-layout")}
                     className={`ui-focus-ring ui-transition flex w-full flex-col rounded px-2 py-2 text-left ${
                       isActive
                         ? "bg-[#272727] text-[#F5F5F5]"
@@ -253,6 +255,7 @@ export function PlannerToolbar({
 
         <button
           className="ui-focus-ring ui-transition flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-[#FFFFFF] px-2 button-xsm text-[#000000] hover:bg-[#E5E5E5] active:scale-[0.98] @[760px]:h-8 @[760px]:gap-2 @[760px]:px-3 @[760px]:button-sm"
+          {...analyticsAttributes("add-cards")}
           onClick={openAddCards}
           type="button"
         >
@@ -263,6 +266,7 @@ export function PlannerToolbar({
         <div className="group relative shrink-0">
           <button
             aria-label="Download"
+            {...analyticsAttributes("open-download")}
             className="ui-focus-ring ui-transition flex h-7 items-center gap-1 whitespace-nowrap rounded-md border border-[#313131] bg-[#1F1F1F] px-2 button-xsm text-[#F5F5F5] hover:bg-[#272727] active:scale-[0.98] @[760px]:h-8 @[760px]:gap-2 @[760px]:px-3 @[760px]:button-sm"
             onClick={openDownload}
             type="button"
@@ -300,6 +304,7 @@ export function PlannerToolbar({
             >
               <button
                 className="ui-focus-ring ui-transition flex w-full items-center gap-2 rounded px-2 py-2 text-left body-5 text-[#F5F5F5] hover:bg-[#272727]"
+                {...analyticsAttributes("import-binders")}
                 onClick={() => {
                   setOpenMenu(null);
                   triggerImport();
@@ -313,6 +318,7 @@ export function PlannerToolbar({
 
               <button
                 className="ui-focus-ring ui-transition flex w-full items-center gap-2 rounded px-2 py-2 text-left body-5 text-[#F5F5F5] hover:bg-[#272727]"
+                {...analyticsAttributes("export-binders-json")}
                 onClick={() => {
                   setOpenMenu(null);
                   exportLayouts();

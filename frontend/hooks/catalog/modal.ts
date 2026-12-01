@@ -1,14 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { captureAnalytics, catalogSetCode } from "@/lib/analytics";
 import type { CardRecord, SetRecord } from "@/lib/types";
 
 type UseCatalogModalArgs = {
   sets: SetRecord[];
   cardsBySetId: Record<string, CardRecord[]>;
   loadingBySetId: Record<string, boolean>;
-  ensureSetCardsLoaded: (setId: string) => Promise<void>;
-  ensureNameSearchLoaded: (sourceId: string, cardName: string) => Promise<void>;
+  ensureSetCardsLoaded: (setId: string) => Promise<number | undefined>;
+  ensureNameSearchLoaded: (sourceId: string, cardName: string) => Promise<number | undefined>;
 };
 
 export function useCatalogModal({
@@ -23,6 +24,7 @@ export function useCatalogModal({
   const [modalSearch, setModalSearch] = useState("");
   const [catalogMode, setCatalogMode] = useState<"bulk" | "single-slot">("bulk");
   const [singleSlotId, setSingleSlotId] = useState<string | null>(null);
+  const sourceRequest = useRef(0);
 
   const selectedSet = useMemo(() => sets.find((set) => set.id === selectedSetId) ?? null, [
     selectedSetId,
@@ -30,10 +32,22 @@ export function useCatalogModal({
   ]);
   const cards = selectedSetId ? cardsBySetId[selectedSetId] ?? [] : [];
   const cardLoading = selectedSetId ? loadingBySetId[selectedSetId] ?? false : false;
+  const actionSource = catalogMode === "bulk" ? "bulk_catalog" : "slot_catalog";
 
   async function selectModalSet(setId: string) {
+    if (selectedSetId === setId && cardsBySetId[setId]) return;
+
+    const request = ++sourceRequest.current;
     setSelectedSetId(setId);
-    await ensureSetCardsLoaded(setId);
+    const resultCount = await ensureSetCardsLoaded(setId);
+    if (request === sourceRequest.current && resultCount !== undefined) {
+      captureAnalytics("filter_applied", {
+        filter_type: "set",
+        filter_value: catalogSetCode(sets.find((set) => set.id === setId)?.code),
+        result_count: resultCount,
+        action_source: actionSource,
+      });
+    }
   }
 
   async function submitModalSearch(cardName: string) {
@@ -43,11 +57,16 @@ export function useCatalogModal({
     }
 
     const syntheticSetId = `name-search:${trimmed.toLowerCase()}`;
+    const request = ++sourceRequest.current;
     setSelectedSetId(syntheticSetId);
-    await ensureNameSearchLoaded(syntheticSetId, trimmed);
+    const resultCount = await ensureNameSearchLoaded(syntheticSetId, trimmed);
+    if (request === sourceRequest.current && resultCount !== undefined) {
+      captureAnalytics("card_searched", { result_count: resultCount, action_source: actionSource });
+    }
   }
 
   function resetModalContext(mode: "bulk" | "single-slot", slotId: string | null) {
+    sourceRequest.current += 1;
     setCatalogMode(mode);
     setSingleSlotId(slotId);
     setSelectedSetId("");

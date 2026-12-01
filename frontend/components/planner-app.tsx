@@ -213,6 +213,7 @@ export function PlannerApp() {
         ref={planner.importInputRef}
         className="hidden"
         accept="application/json"
+        data-ph-no-autocapture=""
         onChange={planner.importLayouts}
         type="file"
       />

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { BookmarkSimple, Eyedropper, X } from "@phosphor-icons/react";
+import { analyticsAttributes } from "@/lib/analytics";
 import type { ThemeConfig } from "@/lib/types";
 
 const THEME_SWATCHES_STORAGE_KEY = "one-piece-binder.theme-swatches.v1";
@@ -428,6 +429,7 @@ export function ThemeColorControl({
               <input
                 className="ui-focus-ring h-9 w-full rounded-md border border-[#313131] bg-[#181818] px-3 font-mono body-6 text-[#F5F5F5]"
                 id={`hex-${themeKey}`}
+                data-ph-no-autocapture=""
                 onChange={(event) => {
                   const nextValue = event.target.value;
                   setDraftText(nextValue);
@@ -472,6 +474,7 @@ export function ThemeColorControl({
             <div className="flex gap-2">
               <button
                 className="ui-focus-ring ui-transition flex h-8 flex-1 items-center justify-center rounded-md bg-[#FFFFFF] px-3 button-sm text-[#000000] hover:bg-[#E5E5E5] active:scale-[0.98]"
+                {...analyticsAttributes("apply-custom-color")}
                 onClick={applyDraftColor}
                 type="button"
               >
@@ -515,6 +518,7 @@ export function ThemeColorControl({
           {presetColors.map((color) => (
             <button
               key={color}
+              {...analyticsAttributes("select-preset-color")}
               aria-label={`${label} ${color}`}
               className={`ui-focus-ring ui-transition h-7 w-7 rounded-md border ${
                 value === color

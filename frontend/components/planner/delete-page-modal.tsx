@@ -2,6 +2,7 @@
 
 import { useId, useLayoutEffect, useRef } from "react";
 import { X } from "@phosphor-icons/react";
+import { analyticsAttributes } from "@/lib/analytics";
 
 type DeletePageModalProps = {
   pageNumber: number;
@@ -80,6 +81,7 @@ export function DeletePageModal({
             Cancel
           </button>
           <button
+            {...analyticsAttributes("delete-page")}
             className="ui-focus-ring ui-transition flex h-8 items-center justify-center rounded-md bg-rose-600 px-3 button-sm text-white hover:bg-rose-500 active:scale-[0.98]"
             onClick={onConfirm}
             type="button"

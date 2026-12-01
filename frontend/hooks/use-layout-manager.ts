@@ -3,6 +3,7 @@
 import { track } from "@vercel/analytics";
 import { ChangeEvent, DragEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { ToastVariant } from "@/hooks/use-toast";
+import { captureAnalytics, catalogCardProperties, type AnalyticsCard } from "@/lib/analytics";
 import type { BinderLayout, BinderPage, BinderTemplateId, CardRecord } from "@/lib/types";
 import {
   buildLayoutExport,
@@ -37,19 +38,31 @@ import {
   resolveCardPool,
 } from "@/lib/planner-layout-selectors";
 import {
+  BINDER_BACKGROUNDS,
   createLayout,
   getTemplate,
   loadPersistedState,
+  matchesCardPlacementId,
+  PAGE_BACKGROUNDS,
   PersistedState,
   STORAGE_KEY,
   validateLayoutForTemplate,
 } from "@/lib/planner";
+
+function getBinderStats(layout: BinderLayout) {
+  return {
+    binder_layout: getTemplate(layout.templateId).id,
+    page_count: layout.pages.length,
+    card_count: layout.pages.reduce((count, page) => count + Object.keys(page.placements).length, 0),
+  };
+}
 
 export function useLayoutManager(
   cards: CardRecord[],
   onError?: (message: string, variant?: ToastVariant) => void,
 ) {
   const [layouts, setLayouts] = useState<BinderLayout[]>([]);
+  const currentLayouts = useRef<BinderLayout[]>([]);
   const [activeLayoutId, setActiveLayoutId] = useState<string>("");
   const [persistedCardSnapshots, setPersistedCardSnapshots] = useState<CardRecord[]>([]);
   const [activePageIndex, setActivePageIndex] = useState(0);
@@ -65,6 +78,7 @@ export function useLayoutManager(
 
   useEffect(() => {
     const persisted = loadPersistedState();
+    currentLayouts.current = persisted.layouts;
     setLayouts(persisted.layouts);
     setActiveLayoutId(persisted.activeLayoutId);
     setPersistedCardSnapshots(persisted.cardSnapshots ?? []);
@@ -137,129 +151,162 @@ export function useLayoutManager(
   }, [activeLayout]);
 
   function updateLayouts(
-    updater: (currentLayouts: BinderLayout[]) => BinderLayout[],
+    updater: (layouts: BinderLayout[]) => BinderLayout[],
     nextActiveLayoutId?: string,
   ) {
-    setLayouts((currentLayouts) => {
-      const updatedLayouts = markLayoutsUpdated(updater(currentLayouts));
-      const targetLayoutId =
-        nextActiveLayoutId ?? activeLayoutId ?? updatedLayouts[0]?.id ?? "";
-      if (targetLayoutId) {
-        setActiveLayoutId(targetLayoutId);
-      }
-      return updatedLayouts;
-    });
+    // Keep successive editor actions on the latest accepted state, even when React batches renders.
+    const updatedLayouts = markLayoutsUpdated(updater(currentLayouts.current));
+    currentLayouts.current = updatedLayouts;
+    setLayouts(updatedLayouts);
+    const targetLayoutId = nextActiveLayoutId ?? activeLayoutId;
+    if (targetLayoutId) setActiveLayoutId(targetLayoutId);
   }
 
   function updateActiveLayout(updater: (layout: BinderLayout) => BinderLayout) {
-    if (!activeLayout) {
-      return;
-    }
+    const before = currentLayouts.current.find((layout) => layout.id === activeLayout?.id);
+    if (!before) return;
 
-    updateLayouts((currentLayouts) =>
-      updateLayoutById(currentLayouts, activeLayout.id, updater),
-    );
+    const after = updater(before);
+    if (after === before) return;
+
+    updateLayouts((current) => updateLayoutById(current, before.id, () => after));
+    return { before, after };
   }
 
   function updateActivePage(updater: (page: BinderPage) => BinderPage) {
-    if (!activeLayout || !activePage) {
-      return;
-    }
-
-    updateActiveLayout((layout) => updatePageByIndex(layout, activePageIndex, updater));
+    return updateActiveLayout((layout) => {
+      const page = layout.pages[activePageIndex];
+      if (!page) return layout;
+      const updatedPage = updater(page);
+      return updatedPage === page ? layout : updatePageByIndex(layout, activePageIndex, () => updatedPage);
+    });
   }
 
   function createNewLayout() {
-    const layout = createLayout(`Binder ${layouts.length + 1}`);
+    const layout = createLayout(`Binder ${currentLayouts.current.length + 1}`);
     setActivePageIndex(0);
     setSelectedSlotId("0-0");
     updateLayouts((currentLayouts) => [...currentLayouts, layout], layout.id);
+    const stats = getBinderStats(layout);
+    captureAnalytics("binder_created", { ...stats, quantity: 1, is_bulk: false });
+    captureAnalytics("page_created", {
+      page_layout: stats.binder_layout,
+      page_count: stats.page_count,
+      quantity: stats.page_count,
+      is_bulk: false,
+      action_source: "new_binder",
+    });
     track("binder_created");
   }
 
   function duplicateLayout() {
-    if (!activeLayout) {
-      return;
-    }
-
-    const duplicate = createDuplicatedLayout(activeLayout);
-
+    const source = currentLayouts.current.find((layout) => layout.id === activeLayout?.id);
+    if (!source) return;
+    const duplicate = createDuplicatedLayout(source);
     updateLayouts((currentLayouts) => [...currentLayouts, duplicate], duplicate.id);
+    captureAnalytics("binder_duplicated", { ...getBinderStats(duplicate), quantity: 1, is_bulk: false });
   }
 
   function deleteLayout() {
-    if (!activeLayout || layouts.length === 1) {
-      return;
-    }
+    const deleting = currentLayouts.current.find((layout) => layout.id === activeLayout?.id);
+    if (!deleting || currentLayouts.current.length <= 1) return;
 
-    const remainingLayouts = layouts.filter((layout) => layout.id !== activeLayout.id);
+    const remainingLayouts = currentLayouts.current.filter((layout) => layout.id !== deleting.id);
     setActivePageIndex(0);
     setSelectedRegionId(null);
     updateLayouts(() => remainingLayouts, remainingLayouts[0]?.id ?? "");
+    captureAnalytics("binder_deleted", { ...getBinderStats(deleting), quantity: 1, is_bulk: false });
   }
 
   function renameLayout() {
-    if (!activeLayout || !renameDraft.trim()) {
-      return;
-    }
+    const name = renameDraft.trim();
+    if (!activeLayout || !name) return;
 
-    updateActiveLayout((layout) => renameLayoutRecord(layout, renameDraft.trim()));
+    const updated = updateActiveLayout((layout) => layout.name === name ? layout : renameLayoutRecord(layout, name));
     setRenameDraft("");
+    if (updated) {
+      captureAnalytics("binder_renamed", { ...getBinderStats(updated.after), quantity: 1, is_bulk: false });
+    }
   }
 
   function addPage() {
-    updateActiveLayout((layout) => addPageToLayout(layout));
-    setActivePageIndex(activeLayout?.pages.length ?? 0);
+    const updated = updateActiveLayout(addPageToLayout);
+    if (!updated) return;
+
+    setActivePageIndex(updated.after.pages.length - 1);
+    captureAnalytics("page_created", {
+      page_layout: getTemplate(updated.after.templateId).id,
+      page_count: updated.after.pages.length,
+      quantity: 1,
+      is_bulk: false,
+      action_source: "add_page",
+    });
     track("page_added", { method: "new" });
   }
 
   function duplicatePage(pageIndex?: number) {
     const targetIndex = typeof pageIndex === "number" ? pageIndex : activePageIndex;
-    if (!activeLayout || !activeLayout.pages[targetIndex]) {
-      return;
-    }
+    const updated = updateActiveLayout((layout) => duplicatePageInLayout(layout, targetIndex));
+    if (!updated) return;
 
-    updateActiveLayout((layout) => duplicatePageInLayout(layout, targetIndex));
+    const duplicate = updated.after.pages[targetIndex + 1];
     setActivePageIndex(targetIndex + 1);
     setSelectedRegionId(null);
+    captureAnalytics("page_duplicated", {
+      page_layout: getTemplate(updated.after.templateId).id,
+      page_count: updated.after.pages.length,
+      card_count: Object.keys(duplicate.placements).length,
+      art_count: duplicate.artRegions.length,
+      quantity: 1,
+      is_bulk: false,
+    });
     track("page_added", { method: "duplicate" });
   }
 
   function deletePage(pageIndex?: number) {
     const targetIndex = typeof pageIndex === "number" ? pageIndex : activePageIndex;
-    if (
-      !activeLayout ||
-      activeLayout.pages.length <= 1 ||
-      targetIndex < 0 ||
-      targetIndex >= activeLayout.pages.length
-    ) {
-      return;
-    }
+    const updated = updateActiveLayout((layout) =>
+      layout.pages[targetIndex] ? deletePageFromLayout(layout, targetIndex) : layout,
+    );
+    if (!updated) return;
 
-    updateActiveLayout((layout) => deletePageFromLayout(layout, targetIndex));
     if (targetIndex < activePageIndex) {
       setActivePageIndex(activePageIndex - 1);
     } else if (targetIndex === activePageIndex) {
-      setActivePageIndex(Math.min(activePageIndex, activeLayout.pages.length - 2));
+      setActivePageIndex(Math.min(activePageIndex, updated.after.pages.length - 1));
       setSelectedRegionId(null);
       setSelectedSlotId(null);
     }
+
+    const deletedPage = updated.before.pages[targetIndex];
+    captureAnalytics("page_deleted", {
+      page_layout: getTemplate(updated.after.templateId).id,
+      page_count: updated.after.pages.length,
+      card_count: Object.keys(deletedPage.placements).length,
+      art_count: deletedPage.artRegions.length,
+      quantity: 1,
+      is_bulk: false,
+    });
   }
 
   function clearSelectedSlot() {
-    if (!activePage || !selectedSlotId) {
-      return;
-    }
-
-    updateActivePage((page) => clearSlotPlacement(page, selectedSlotId));
+    if (selectedSlotId) clearSlotById(selectedSlotId, "inspector");
   }
 
-  function clearSlotById(slotId: string) {
-    if (!activePage || !slotId) {
-      return;
-    }
+  function clearSlotById(slotId: string, actionSource: "canvas" | "inspector" = "canvas") {
+    if (!slotId) return;
 
-    updateActivePage((page) => clearSlotPlacement(page, slotId));
+    const updated = updateActivePage((page) => page.placements[slotId] ? clearSlotPlacement(page, slotId) : page);
+    if (!updated) return;
+
+    const removed = updated.before.pages[activePageIndex].placements[slotId];
+    captureAnalytics("card_removed", {
+      ...catalogCardProperties(resolvedCardPool.find((card) => matchesCardPlacementId(card, removed))),
+      page_layout: getTemplate(updated.after.templateId).id,
+      action_source: actionSource,
+      quantity: 1,
+      is_bulk: false,
+    });
   }
 
   function clearActivePage() {
@@ -267,9 +314,19 @@ export function useLayoutManager(
       return;
     }
 
-    updateActivePage((page) => clearPagePlacementsAndArt(page));
+    const updated = updateActivePage((page) =>
+      Object.keys(page.placements).length || page.artRegions.length ? clearPagePlacementsAndArt(page) : page,
+    );
     setSelectedRegionId(null);
     setSelectedSlotId("0-0");
+    if (updated) {
+      const cleared = updated.before.pages[activePageIndex];
+      captureAnalytics("page_cleared", {
+        page_layout: getTemplate(updated.after.templateId).id,
+        card_count: Object.keys(cleared.placements).length,
+        art_count: cleared.artRegions.length,
+      });
+    }
   }
 
   function setTemplate(templateId: BinderTemplateId) {
@@ -292,24 +349,84 @@ export function useLayoutManager(
       return;
     }
 
-    updateActiveLayout((layout) => applyTemplateToLayout(layout, templateId));
+    const updated = updateActiveLayout((layout) => applyTemplateToLayout(layout, templateId));
+    if (!updated) return;
+
     setSelectedRegionId(null);
     setSelectedSlotId("0-0");
+    const pageCount = updated.after.pages.length;
+    captureAnalytics("page_layout_changed", {
+      page_layout: template.id,
+      previous_page_layout: getTemplate(updated.before.templateId).id,
+      page_count: pageCount,
+      quantity: pageCount,
+      is_bulk: pageCount > 1,
+    });
   }
 
-  function placeCardInSlot(targetSlotId: string, cardId: string) {
-    if (!activePage || occupiedByArt.has(targetSlotId)) {
-      return;
-    }
+  function placeCardInSlot(
+    targetSlotId: string,
+    cardId: string,
+    actionSource: "slot_catalog" | "visual_match" | "card_drop" = "slot_catalog",
+    catalogCard?: AnalyticsCard,
+  ) {
+    if (!cardId) return;
 
-    updateActivePage((page) => placeCardInPageSlot(page, targetSlotId, cardId));
+    const updated = updateActivePage((page) =>
+      page.placements[targetSlotId] === cardId || getOccupiedByArt(page).has(targetSlotId)
+        ? page
+        : placeCardInPageSlot(page, targetSlotId, cardId),
+    );
+    if (!updated) return;
+
+    const previousId = updated.before.pages[activePageIndex].placements[targetSlotId];
+    const resolvedCard = resolvedCardPool.find((entry) => matchesCardPlacementId(entry, cardId));
+    const previousCard = previousId
+      ? resolvedCardPool.find((entry) => matchesCardPlacementId(entry, previousId))
+      : undefined;
+    // Older saved pages can refer to the same catalog card by its printed code.
+    if (previousCard && previousCard.id === resolvedCard?.id) return;
+    if (actionSource === "card_drop" && !resolvedCard) return;
+
+    const properties = {
+      ...catalogCardProperties(catalogCard ?? resolvedCard),
+      page_layout: getTemplate(updated.after.templateId).id,
+      action_source: actionSource,
+      quantity: 1,
+      is_bulk: false,
+    };
+    if (previousId) {
+      captureAnalytics("card_replaced", properties);
+    } else {
+      captureAnalytics("card_added", { ...properties, card_ids: properties.card_id ? [properties.card_id] : [] });
+    }
   }
 
   function updateTheme<K extends keyof BinderLayout["theme"]>(
     key: K,
     value: BinderLayout["theme"][K],
   ) {
-    updateActiveLayout((layout) => updateLayoutTheme(layout, key, value));
+    const updated = updateActiveLayout((layout) => layout.theme[key] === value ? layout : updateLayoutTheme(layout, key, value));
+    if (!updated || (key !== "binderBackground" && key !== "pageBackground")) return;
+
+    const palette = key === "binderBackground" ? BINDER_BACKGROUNDS : PAGE_BACKGROUNDS;
+    const presetColor = palette.find((color) => color === value);
+    const background = {
+      color_source: presetColor ? "preset" as const : "custom" as const,
+      preset_color: presetColor,
+    };
+    if (key === "binderBackground") {
+      captureAnalytics("binder_customized", {
+        ...getBinderStats(updated.after), ...background, customization_type: "binder_background",
+      });
+    } else {
+      captureAnalytics("page_customized", {
+        page_layout: getTemplate(updated.after.templateId).id,
+        page_count: updated.after.pages.length,
+        ...background,
+        customization_type: "page_background",
+      });
+    }
   }
 
   function exportLayouts() {
@@ -323,6 +440,14 @@ export function useLayoutManager(
     link.download = "one-piece-binder-layouts.json";
     link.click();
     window.URL.revokeObjectURL(url);
+    if (layouts.length) {
+      captureAnalytics("binder_backup_downloaded", {
+        export_format: "json",
+        quantity: layouts.length,
+        page_count: layouts.reduce((count, layout) => count + layout.pages.length, 0),
+        is_bulk: layouts.length > 1,
+      });
+    }
   }
 
   async function importLayouts(event: ChangeEvent<HTMLInputElement>) {
@@ -333,12 +458,21 @@ export function useLayoutManager(
 
     const text = await file.text();
     const parsed = parseImportedLayouts(text) as PersistedState;
+    currentLayouts.current = parsed.layouts;
     setLayouts(parsed.layouts);
     setActiveLayoutId(parsed.activeLayoutId ?? parsed.layouts[0].id);
     setPersistedCardSnapshots(parsed.cardSnapshots ?? []);
     setActivePageIndex(0);
     setSelectedSlotId("0-0");
     setSelectedRegionId(null);
+    const stats = parsed.layouts.map(getBinderStats);
+    captureAnalytics("binders_imported", {
+      import_format: "json",
+      quantity: parsed.layouts.length,
+      page_count: stats.reduce((count, item) => count + item.page_count, 0),
+      card_count: stats.reduce((count, item) => count + item.card_count, 0),
+      is_bulk: parsed.layouts.length > 1,
+    });
   }
 
   function handleCardDrop(event: DragEvent<HTMLElement>, targetSlotId: string) {
@@ -354,7 +488,25 @@ export function useLayoutManager(
       return;
     }
 
-    updateActivePage((page) => applyCardDropToPage(page, targetSlotId, cardId, sourceSlotId));
+    if (!sourceSlotId) {
+      placeCardInSlot(targetSlotId, cardId, "card_drop");
+      return;
+    }
+
+    const updated = updateActivePage((page) => applyCardDropToPage(page, targetSlotId, cardId, sourceSlotId));
+    if (!updated) return;
+
+    const before = updated.before.pages[activePageIndex].placements;
+    if (before[sourceSlotId] !== cardId || before[targetSlotId] === cardId) return;
+
+    const swap = Boolean(before[targetSlotId]);
+    captureAnalytics("card_moved", {
+      ...catalogCardProperties(resolvedCardPool.find((card) => matchesCardPlacementId(card, cardId))),
+      page_layout: getTemplate(updated.after.templateId).id,
+      move_type: swap ? "swap" : "move",
+      quantity: swap ? 2 : 1,
+      is_bulk: false,
+    });
   }
 
   function placeCardsInNextEmptySlots(cardIds: string[]) {
@@ -367,7 +519,25 @@ export function useLayoutManager(
       return;
     }
 
-    updateActivePage((page) => placeCardsInSlots(page, targetSlotIds, cardIds));
+    const updated = updateActivePage((page) => placeCardsInSlots(page, targetSlotIds, cardIds));
+    if (!updated) return;
+
+    const before = updated.before.pages[activePageIndex].placements;
+    const after = updated.after.pages[activePageIndex].placements;
+    const added = targetSlotIds.filter((slotId) => !before[slotId] && after[slotId]);
+    if (!added.length) return;
+
+    const cardsAdded = added.map((slotId) =>
+      catalogCardProperties(resolvedCardPool.find((card) => matchesCardPlacementId(card, after[slotId]))),
+    );
+    captureAnalytics("card_added", {
+      ...(cardsAdded.length === 1 ? cardsAdded[0] : {}),
+      card_ids: cardsAdded.flatMap(({ card_id }) => card_id ? [card_id] : []),
+      page_layout: getTemplate(updated.after.templateId).id,
+      action_source: "bulk_catalog",
+      quantity: added.length,
+      is_bulk: true,
+    });
   }
 
   function upsertCardSnapshot(card: CardRecord) {
