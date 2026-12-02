@@ -8,6 +8,7 @@ from .routes import (
     card_image_router,
     catalog_router,
     health_router,
+    premium_export_router,
     recommendations_router,
 )
 
@@ -26,6 +27,8 @@ def create_app() -> FastAPI:
     app.include_router(catalog_router)
     app.include_router(recommendations_router)
     app.include_router(card_image_router)
+    if dependencies.settings.enable_premium_export:
+        app.include_router(premium_export_router)
     return app
 
 

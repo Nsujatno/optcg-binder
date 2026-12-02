@@ -1,5 +1,16 @@
 ## Backend Service
 
+### Local premium-card export
+
+To enable `GET /api/ai/premium-cards/export` for a local sync, start the backend from `backend` in its Python environment with PowerShell.
+
+```powershell
+$env:ENABLE_PREMIUM_EXPORT = "true"
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Run `python sync.py` from `ai-indexer` in its own Python environment. Use the same vector namespace and Voyage model in both environments. The backend registers the export route only when `ENABLE_PREMIUM_EXPORT` is `true`.
+
 ### [backend/requirements.txt](C:/Users/natha/one-piece-binder/backend/requirements.txt)
 Lists the Python packages required to run the active backend service, including FastAPI, Uvicorn, HTTPX, and dotenv support for local environment loading.
 

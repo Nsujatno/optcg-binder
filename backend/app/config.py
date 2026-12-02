@@ -26,6 +26,7 @@ class Settings:
     ai_cache_ttl_seconds: int = 15 * 60
     premium_catalog_ttl_seconds: int = 60 * 60
     voyage_embedding_model: str = "voyage-multimodal-3.5"
+    enable_premium_export: bool = False
 
 
 def get_settings() -> Settings:
@@ -52,4 +53,5 @@ def get_settings() -> Settings:
         ai_cache_ttl_seconds=int(os.getenv("AI_CACHE_TTL_SECONDS", str(15 * 60))),
         premium_catalog_ttl_seconds=int(os.getenv("PREMIUM_CATALOG_TTL_SECONDS", str(60 * 60))),
         voyage_embedding_model=os.getenv("VOYAGE_EMBEDDING_MODEL", "voyage-multimodal-3.5"),
+        enable_premium_export=os.getenv("ENABLE_PREMIUM_EXPORT", "false").strip().lower() == "true",
     )
