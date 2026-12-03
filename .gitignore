@@ -12,3 +12,5 @@ __pycache__
 ai-indexer/
 
 backend/.env
+
+PHASE-2.md
