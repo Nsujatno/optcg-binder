@@ -1,6 +1,7 @@
 "use client";
 
 import { Desktop } from "@phosphor-icons/react";
+import { AccountControl } from "@/components/auth/account-control";
 
 export function SmallScreenNotice() {
   return (
@@ -17,6 +18,9 @@ export function SmallScreenNotice() {
         <p className="mt-2 body-6 text-[#A3A3A3]">
           Open OPTCG Binder in a browser window at least 1024 pixels wide.
         </p>
+        <div className="mt-4 empty:hidden">
+          <AccountControl />
+        </div>
       </div>
     </div>
   );

@@ -14,6 +14,7 @@ import {
   Trash,
   X,
 } from "@phosphor-icons/react";
+import { AccountControl } from "@/components/auth/account-control";
 import { ArtImage } from "@/components/planner/art-image";
 import { AboutModal } from "@/components/planner/about-modal";
 import { DeletePageModal } from "@/components/planner/delete-page-modal";
@@ -358,8 +359,9 @@ export function PagesPanel({
   return (
     <>
       <aside className="relative z-30 flex w-[216px] shrink-0 flex-col border-r border-[#313131] bg-[#181818] xl:w-[240px]">
-        <div className="flex h-12 shrink-0 items-center border-b border-[#313131] px-4">
+        <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[#313131] px-4">
           <span className="body-4 text-[#F5F5F5]">OPTCG Binder</span>
+          <AccountControl />
         </div>
 
         <div className="shrink-0 border-b border-[#313131] p-3">

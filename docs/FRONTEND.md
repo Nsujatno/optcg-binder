@@ -1,5 +1,17 @@
 ## Frontend App
 
+### Routes and email authentication
+
+The Next.js app serves the browser pages and the Supabase email confirmation handler. The handler writes the session cookie on the binder site's origin. FastAPI serves the catalog and recommendation APIs under `/_/backend` on Vercel.
+
+Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `frontend/.env.local` for local development and in Vercel for deployment. In Supabase Authentication URL Configuration, set the Site URL to `https://www.optcgbinder.app` and allow `https://www.optcgbinder.app/auth/confirm` and `http://localhost:3000/auth/confirm`. Set the Confirm signup email link to use the token hash and the confirmation URL sent by the signup form.
+
+```html
+<a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=email">Confirm your email</a>
+```
+
+For a `localhost` confirmation URL, open the email on the computer running Next.js. Supabase's default confirmation link also works when opened in the same browser and origin that submitted signup, since it uses the browser's code verifier.
+
 ### [frontend/package.json](C:/Users/natha/one-piece-binder/frontend/package.json)
 Declares the Next.js frontend dependencies (`next`, `react`, `@phosphor-icons/react`, `@vercel/analytics`) and scripts. It is the package boundary for the planner UI application.
 
