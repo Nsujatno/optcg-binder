@@ -5,10 +5,12 @@ import { useLayoutManager } from "@/hooks/use-layout-manager";
 import { useArtPlacement } from "@/hooks/use-art-placement";
 import { useSlotRecommendations } from "@/hooks/use-slot-recommendations";
 import type { ToastVariant } from "@/hooks/use-toast";
+import type { BinderWorkspace } from "@/lib/binder-cloud";
+import { MichiArtError } from "@/lib/michi-art";
 
-export function usePlannerState(onError?: (message: string, variant?: ToastVariant) => void) {
+export function usePlannerState(onError?: (message: string, variant?: ToastVariant) => void, workspace?: BinderWorkspace) {
   const catalog = useCatalogData(onError);
-  const layout = useLayoutManager(catalog.allLoadedCards, onError);
+  const layout = useLayoutManager(catalog.allLoadedCards, onError, workspace);
   const art = useArtPlacement(layout, catalog.setErrorMessage);
   const recommendations = useSlotRecommendations({
     activePage: layout.activePage,
@@ -24,8 +26,8 @@ export function usePlannerState(onError?: (message: string, variant?: ToastVaria
   async function importLayouts(event: React.ChangeEvent<HTMLInputElement>) {
     try {
       await layout.importLayouts(event);
-    } catch {
-      catalog.setErrorMessage("That JSON file could not be imported.");
+    } catch (error) {
+      catalog.setErrorMessage(error instanceof MichiArtError ? error.message : "That JSON file could not be imported.");
     } finally {
       event.target.value = "";
     }

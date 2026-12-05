@@ -68,6 +68,11 @@ describe("PostHog browser instrumentation", () => {
       expect(events.find(({ event }) => event === "$autocapture")?.properties.ui_action).toBe("create-binder");
 
       captureAnalytics("card_searched", { action_source: "bulk_catalog", result_count: 0 });
+      captureAnalytics("onboarding_selection_clicked", { question: "source", option: "tiktok" });
+      posthog.capture("onboarding_completed", {
+        onboarding_source: "private_source", onboarding_intent: "binders", email: "private_email",
+        binder_count: "private_binder_count",
+      });
       window.history.pushState({}, "", "/privacy?secret=private_navigation");
       window.history.replaceState({}, "", "/privacy?secret=private_replacement#private_hash");
 
@@ -99,6 +104,10 @@ describe("PostHog browser instrumentation", () => {
         $session_entry_utm_source: "tiktok",
         result_count: 0,
       });
+      expect(events.find(({ event }) => event === "onboarding_selection_clicked")?.properties).toMatchObject({
+        question: "source", option: "tiktok",
+      });
+      expect(events.find(({ event }) => event === "onboarding_completed")?.properties.onboarding_intent).toBe("binders");
       expect(JSON.stringify(events)).not.toMatch(/private|cHJpdmF0ZQ|gclid|ph_keyword|\$set_once|\$raw_user_agent|attr__|\$el_text/);
       expect(send).toHaveBeenCalled();
     } finally {

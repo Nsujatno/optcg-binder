@@ -1,9 +1,12 @@
 "use client";
 
 import { track } from "@vercel/analytics";
-import { ChangeEvent, DragEvent, useEffect, useMemo, useRef, useState } from "react";
+import { ChangeEvent, DragEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ToastVariant } from "@/hooks/use-toast";
 import { captureAnalytics, catalogCardProperties, type AnalyticsCard } from "@/lib/analytics";
+import { portableLayouts, rememberBinderDraft, type BinderWorkspace } from "@/lib/binder-cloud";
+import { optimizeImportedMichiArt } from "@/lib/michi-art";
+import { useBinderSync } from "@/hooks/use-binder-sync";
 import type { BinderLayout, BinderPage, BinderTemplateId, CardRecord } from "@/lib/types";
 import {
   buildLayoutExport,
@@ -40,6 +43,7 @@ import {
 import {
   BINDER_BACKGROUNDS,
   createLayout,
+  createId,
   getTemplate,
   loadPersistedState,
   matchesCardPlacementId,
@@ -60,9 +64,11 @@ function getBinderStats(layout: BinderLayout) {
 export function useLayoutManager(
   cards: CardRecord[],
   onError?: (message: string, variant?: ToastVariant) => void,
+  workspace?: BinderWorkspace,
 ) {
   const [layouts, setLayouts] = useState<BinderLayout[]>([]);
   const currentLayouts = useRef<BinderLayout[]>([]);
+  const guestEditStarted = useRef(false);
   const [activeLayoutId, setActiveLayoutId] = useState<string>("");
   const [persistedCardSnapshots, setPersistedCardSnapshots] = useState<CardRecord[]>([]);
   const [activePageIndex, setActivePageIndex] = useState(0);
@@ -77,13 +83,13 @@ export function useLayoutManager(
   });
 
   useEffect(() => {
-    const persisted = loadPersistedState();
+    const persisted = workspace?.draft?.state ?? workspace?.state ?? loadPersistedState();
     currentLayouts.current = persisted.layouts;
     setLayouts(persisted.layouts);
     setActiveLayoutId(persisted.activeLayoutId);
     setPersistedCardSnapshots(persisted.cardSnapshots ?? []);
     hasHydrated.current = true;
-  }, []);
+  }, [workspace]);
 
   const resolvedCardPool = useMemo(() => {
     return resolveCardPool(cards, persistedCardSnapshots);
@@ -93,9 +99,23 @@ export function useLayoutManager(
     () => getPlacementCardSnapshots(layouts, resolvedCardPool),
     [layouts, resolvedCardPool],
   );
+  const cloudSave = useBinderSync(workspace, layouts, placementCardSnapshots);
+
+  useLayoutEffect(() => {
+    if (!workspace || !layouts.length || !activeLayoutId) return;
+    rememberBinderDraft(workspace, cloudSave.dirty ? {
+      state: { layouts, activeLayoutId, cardSnapshots: placementCardSnapshots },
+      sync: cloudSave.store,
+    } : undefined);
+  }, [activeLayoutId, cloudSave.dirty, cloudSave.store, layouts, placementCardSnapshots, workspace]);
 
   useEffect(() => {
     if (!hasHydrated.current || !layouts.length || !activeLayoutId) {
+      return;
+    }
+
+    if (workspace) {
+      workspace.cloud.rememberSelection(activeLayoutId);
       return;
     }
 
@@ -111,7 +131,7 @@ export function useLayoutManager(
         "Unable to save binder changes to browser storage. Storage may be full or unavailable.",
       );
     }
-  }, [activeLayoutId, layouts, placementCardSnapshots]);
+  }, [activeLayoutId, layouts, placementCardSnapshots, workspace]);
 
   const activeLayout = useMemo(
     () => getActiveLayout(layouts, activeLayoutId),
@@ -150,14 +170,22 @@ export function useLayoutManager(
     return getTemplateValidationById(activeLayout);
   }, [activeLayout]);
 
+  function recordGuestEdit() {
+    if (workspace || guestEditStarted.current) return;
+    guestEditStarted.current = true;
+    captureAnalytics("guest_edit_started", {});
+  }
+
   function updateLayouts(
     updater: (layouts: BinderLayout[]) => BinderLayout[],
     nextActiveLayoutId?: string,
   ) {
     // Keep successive editor actions on the latest accepted state, even when React batches renders.
-    const updatedLayouts = markLayoutsUpdated(updater(currentLayouts.current));
+    const previous = currentLayouts.current;
+    const updatedLayouts = markLayoutsUpdated(updater(previous), previous);
     currentLayouts.current = updatedLayouts;
     setLayouts(updatedLayouts);
+    recordGuestEdit();
     const targetLayoutId = nextActiveLayoutId ?? activeLayoutId;
     if (targetLayoutId) setActiveLayoutId(targetLayoutId);
   }
@@ -429,9 +457,16 @@ export function useLayoutManager(
     }
   }
 
-  function exportLayouts() {
+  async function exportLayouts() {
+    let exportedLayouts = layouts;
+    try {
+      if (workspace) exportedLayouts = await portableLayouts(layouts);
+    } catch {
+      onError?.("The binder backup could not be downloaded. Please try again.");
+      return;
+    }
     const blob = new Blob(
-      [buildLayoutExport(layouts, activeLayoutId, placementCardSnapshots)],
+      [buildLayoutExport(exportedLayouts, activeLayoutId, placementCardSnapshots)],
       { type: "application/json" },
     );
     const url = window.URL.createObjectURL(blob);
@@ -458,10 +493,23 @@ export function useLayoutManager(
 
     const text = await file.text();
     const parsed = parseImportedLayouts(text) as PersistedState;
-    currentLayouts.current = parsed.layouts;
-    setLayouts(parsed.layouts);
-    setActiveLayoutId(parsed.activeLayoutId ?? parsed.layouts[0].id);
-    setPersistedCardSnapshots(parsed.cardSnapshots ?? []);
+    for (const layout of parsed.layouts) {
+      const assets = [];
+      for (const asset of layout.assets) assets.push(await optimizeImportedMichiArt(asset));
+      layout.assets = assets;
+    }
+    if (workspace) {
+      const copies = parsed.layouts.map((layout) => ({ ...layout, id: createId("layout") }));
+      const selected = copies[parsed.layouts.findIndex((layout) => layout.id === parsed.activeLayoutId)] ?? copies[0];
+      updateLayouts((existing) => [...existing, ...copies], selected.id);
+      setPersistedCardSnapshots((existing) => resolveCardPool(parsed.cardSnapshots ?? [], existing));
+    } else {
+      currentLayouts.current = parsed.layouts;
+      setLayouts(parsed.layouts);
+      setActiveLayoutId(parsed.activeLayoutId ?? parsed.layouts[0].id);
+      recordGuestEdit();
+      setPersistedCardSnapshots(parsed.cardSnapshots ?? []);
+    }
     setActivePageIndex(0);
     setSelectedSlotId("0-0");
     setSelectedRegionId(null);
@@ -544,6 +592,23 @@ export function useLayoutManager(
     setPersistedCardSnapshots((current) => upsertCardSnapshotRecord(current, card));
   }
 
+  function addImportedBinders(imported: Awaited<ReturnType<BinderWorkspace["cloud"]["importBinder"]>>[]) {
+    if (!workspace || !imported.length) return;
+    const existing = currentLayouts.current;
+    const newBinders = imported.filter(({ layout }) => !existing.some(({ id }) => id === layout.id));
+    if (!newBinders.length) return;
+    for (const { layout, revision } of newBinders) cloudSave.registerImported(layout, revision);
+
+    const emptyStarter = workspace.revisions.size === 0 && existing.length === 1 && existing[0] === workspace.state.layouts[0];
+    currentLayouts.current = [...(emptyStarter ? [] : existing), ...newBinders.map(({ layout }) => layout)];
+    setLayouts(currentLayouts.current);
+    setActiveLayoutId(newBinders[0].layout.id);
+    setActivePageIndex(0);
+    setSelectedSlotId(null);
+    setSelectedRegionId(null);
+    setPersistedCardSnapshots((snapshots) => resolveCardPool(newBinders.flatMap(({ cardSnapshots }) => cardSnapshots), snapshots));
+  }
+
   return {
     layouts,
     activeLayoutId,
@@ -592,6 +657,8 @@ export function useLayoutManager(
     handleCardDrop,
     placeCardsInNextEmptySlots,
     upsertCardSnapshot,
+    cloudSave,
+    addImportedBinders,
   };
 }
 

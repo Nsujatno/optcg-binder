@@ -58,7 +58,7 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
           Special thanks to domoslime for the API support.
         </p>
         <p className="mt-3 caption-5 text-[#737373]">
-          Your binders and uploaded Michi art stay stored locally in your browser.
+          Guest binders are stored in your browser. Sign in to save binders and Michi art to your account.
         </p>
 
         <div className="mt-6 flex justify-end">

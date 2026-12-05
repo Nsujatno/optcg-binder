@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { captureAnalytics } from "@/lib/analytics";
+import { rememberAuthAnalytics } from "@/lib/auth-analytics";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase/config";
 import styles from "./email-auth-page.module.css";
@@ -26,6 +28,12 @@ export function EmailAuthPage({
   const [message, setMessage] = useState<AuthMessage | null>(
     errorMessage ? { kind: "error", text: errorMessage } : null,
   );
+  const startedMode = useRef<typeof mode>(undefined);
+  useEffect(() => {
+    if (startedMode.current === mode) return;
+    startedMode.current = mode;
+    captureAnalytics("auth_flow_started", { auth_intent: mode });
+  }, [mode]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -38,8 +46,11 @@ export function EmailAuthPage({
     const fields = new FormData(form);
     const email = String(fields.get("email") ?? "").trim();
     const password = String(fields.get("password") ?? "");
+    const analytics = { auth_intent: mode, auth_method: "email" } as const;
+    captureAnalytics("auth_submitted", analytics);
 
     if (isSignup && password.length < minimumPasswordLength) {
+      captureAnalytics("auth_failed", { ...analytics, failure_stage: "validation" });
       setMessage({ kind: "error", text: "Enter a password with at least 6 characters." });
       return;
     }
@@ -48,24 +59,29 @@ export function EmailAuthPage({
     setMessage(null);
     try {
       if (isSignup) {
+        rememberAuthAnalytics("email", "signup");
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: { emailRedirectTo: new URL("/auth/confirm", window.location.origin).href },
         });
         if (error) {
+          captureAnalytics("auth_failed", { ...analytics, failure_stage: "request" });
           setMessage({ kind: "error", text: "We couldn’t create your account. Check your details and try again." });
         } else if (data.session) {
           router.replace("/");
         } else {
+          if (data.user?.identities?.length) captureAnalytics("signup_confirmation_requested", analytics);
           form.reset();
           setMessage({ kind: "status", text: "Check your inbox for the link to confirm your email." });
         }
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (!error) {
+          captureAnalytics("account_signed_in", { auth_method: "email" });
           router.replace("/");
         } else {
+          captureAnalytics("auth_failed", { ...analytics, failure_stage: "request" });
           setMessage({
             kind: "error",
             text: error.code === "email_not_confirmed"
@@ -75,6 +91,7 @@ export function EmailAuthPage({
         }
       }
     } catch {
+      captureAnalytics("auth_failed", { ...analytics, failure_stage: "network" });
       setMessage({ kind: "error", text: "We couldn’t connect. Try again in a moment." });
     } finally {
       setPending(null);
@@ -90,14 +107,21 @@ export function EmailAuthPage({
     setPending("google");
     setMessage(null);
     const errorText = "We couldn’t start Google sign-in. Try again in a moment.";
+    const analytics = { auth_intent: mode, auth_method: "google" } as const;
+    captureAnalytics("auth_submitted", analytics);
 
     try {
+      rememberAuthAnalytics("google", mode);
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: { redirectTo: new URL("/auth/confirm", window.location.origin).href },
       });
-      if (error) setMessage({ kind: "error", text: errorText });
+      if (error) {
+        captureAnalytics("auth_failed", { ...analytics, failure_stage: "request" });
+        setMessage({ kind: "error", text: errorText });
+      }
     } catch {
+      captureAnalytics("auth_failed", { ...analytics, failure_stage: "network" });
       setMessage({ kind: "error", text: errorText });
     } finally {
       setPending(null);
@@ -186,7 +210,11 @@ export function EmailAuthPage({
           {!configured ? <p className="body-6 text-[#A3A3A3]" role="status">Authentication is unavailable right now.</p> : null}
           <p className={styles.account}>
             {isSignup ? "Already have an account? " : "New to OPTCG Binder? "}
-            <Link className="ui-focus-ring" href={isSignup ? "/login" : "/signup"}>
+            <Link
+              className="ui-focus-ring"
+              href={isSignup ? "/login" : "/signup"}
+              onClick={isSignup ? undefined : () => captureAnalytics("signup_cta_clicked", { entry_point: "login_page" })}
+            >
               {isSignup ? "Sign in" : "Create an account"}
             </Link>
           </p>

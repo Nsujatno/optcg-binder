@@ -11,6 +11,11 @@ type CardPlacement = CardProperties & PageLayout & Amount & {
 type CatalogAction = { result_count: number; action_source: "slot_catalog" | "bulk_catalog" };
 type Background = { color_source: "preset" | "custom"; preset_color?: string };
 type ArtOptions = { row_span?: number; column_span?: number; fit_mode?: FitMode };
+export type AuthIntent = "signup" | "login";
+export type AuthMethod = "email" | "google";
+type AuthAttempt = { auth_intent: AuthIntent; auth_method: AuthMethod };
+type OnboardingSource = "google_search" | "tiktok" | "instagram" | "twitter" | "other";
+type OnboardingIntent = "collection" | "binders" | "ranked_matchups";
 type PngExport = Amount & {
   export_format: "png";
   export_scope: "current_page" | "current_binder" | "all_binders";
@@ -45,12 +50,42 @@ type AnalyticsEvents = {
   binder_downloaded: PngExport & { page_count: number; binder_layout?: BinderTemplateId };
   binders_imported: Amount & { page_count: number; card_count: number; import_format: "json" };
   binder_backup_downloaded: Amount & { page_count: number; export_format: "json" };
+  guest_editor_opened: Record<string, never>;
+  guest_edit_started: Record<string, never>;
+  signup_cta_clicked: { entry_point: "guest_banner" | "login_page" };
+  auth_flow_started: { auth_intent: AuthIntent };
+  auth_submitted: AuthAttempt;
+  auth_failed: AuthAttempt & { failure_stage: "validation" | "request" | "network" };
+  signup_confirmation_requested: AuthAttempt;
+  account_signed_in: { auth_method: "email" };
+  account_creation_completed: { auth_method: AuthMethod | "unknown" };
+  onboarding_started: Record<string, never>;
+  onboarding_selection_clicked: { question: "source" | "intent"; option: OnboardingSource | OnboardingIntent };
+  onboarding_submit_clicked: { onboarding_action: "continue" | "skip" };
+  onboarding_completed: { onboarding_source: OnboardingSource; onboarding_intent: OnboardingIntent };
+  onboarding_skipped: { skip_saved: boolean };
+  onboarding_save_failed: { onboarding_action: "continue" | "skip" };
+  guest_import_shown: { binder_count: number };
+  guest_import_started: { binder_count: number };
+  guest_import_completed: { binder_count: number };
+  guest_import_failed: { binder_count: number };
+  guest_import_deferred: { binder_count: number };
 };
 
-let client: Pick<PostHog, "capture"> | undefined;
+type AnalyticsClient = Pick<PostHog, "capture"> & Partial<Pick<PostHog, "get_distinct_id" | "get_session_id">>;
+let client: AnalyticsClient | undefined;
 
-export function setAnalyticsClient(analyticsClient: Pick<PostHog, "capture">) {
+export function setAnalyticsClient(analyticsClient: AnalyticsClient) {
   client = analyticsClient;
+}
+
+export function analyticsBrowserContext() {
+  try {
+    const distinctId = client?.get_distinct_id?.();
+    return distinctId ? { distinctId, sessionId: client?.get_session_id?.() } : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export function captureAnalytics<Event extends keyof AnalyticsEvents>(

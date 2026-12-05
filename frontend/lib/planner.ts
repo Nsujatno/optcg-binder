@@ -12,6 +12,7 @@ import type {
 } from "@/lib/types";
 import { BINDER_TEMPLATES, DEFAULT_THEME } from "@/lib/types";
 import { migrateArtTransform } from "@/lib/art-transform";
+import { michiArtDataUrl, optimizeMichiArt } from "@/lib/michi-art";
 import { countOccupiedSlots, resizePageForTemplate } from "@/lib/template-resize";
 
 export const STORAGE_KEY = "one-piece-binder.layouts.v1";
@@ -405,31 +406,12 @@ export function matchesCardPlacementId(card: CardRecord, placementId: string | u
 }
 
 export async function fileToAsset(file: File): Promise<UploadedAsset> {
-    const src = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(file);
-    });
-
-    const dimensions = await new Promise<{ width: number; height: number }>(
-        (resolve, reject) => {
-            const image = new Image();
-            image.onload = () =>
-                resolve({
-                    width: image.width,
-                    height: image.height,
-                });
-            image.onerror = () => reject(new Error("Failed to read image dimensions"));
-            image.src = src;
-        },
-    );
-
+    const { blob, width, height } = await optimizeMichiArt(file);
     return {
         id: createId("asset"),
         name: file.name,
-        src,
-        width: dimensions.width,
-        height: dimensions.height,
+        src: await michiArtDataUrl(blob),
+        width,
+        height,
     };
 }

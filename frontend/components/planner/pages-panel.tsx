@@ -59,7 +59,7 @@ type PagesPanelProps = Pick<
   | "deletePage"
   | "setSelectedRegionId"
   | "setSelectedSlotId"
->;
+> & { canSignOut?: () => boolean; signInInNewTab?: boolean };
 
 type PageMenuAnchor = {
   index: number;
@@ -175,6 +175,8 @@ function PageThumbnail({
 }
 
 export function PagesPanel({
+  canSignOut,
+  signInInNewTab,
   layouts,
   activeLayoutId,
   setActiveLayoutId,
@@ -361,7 +363,7 @@ export function PagesPanel({
       <aside className="relative z-30 flex w-[216px] shrink-0 flex-col border-r border-[#313131] bg-[#181818] xl:w-[240px]">
         <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[#313131] px-4">
           <span className="body-4 text-[#F5F5F5]">OPTCG Binder</span>
-          <AccountControl />
+          <AccountControl canSignOut={canSignOut} signInInNewTab={signInInNewTab} />
         </div>
 
         <div className="shrink-0 border-b border-[#313131] p-3">

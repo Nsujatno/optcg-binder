@@ -53,6 +53,7 @@ describe("planner analytics", () => {
 
     expect(result.current.activeLayout?.pages).toHaveLength(3);
     expect(capture.mock.calls).toEqual([
+      ["guest_edit_started", {}],
       ["binder_created", { binder_layout: "3x3", card_count: 0, page_count: 1, quantity: 1, is_bulk: false }],
       ["page_created", { page_layout: "3x3", page_count: 1, quantity: 1, is_bulk: false, action_source: "new_binder" }],
       ["page_created", { page_layout: "3x3", page_count: 2, quantity: 1, is_bulk: false, action_source: "add_page" }],
@@ -78,7 +79,7 @@ describe("planner analytics", () => {
     act(() => result.current.deleteLayout());
 
     expect(capture.mock.calls.map(([event]) => event)).toEqual([
-      "page_duplicated", "page_deleted", "binder_renamed", "binder_duplicated", "binder_deleted",
+      "guest_edit_started", "page_duplicated", "page_deleted", "binder_renamed", "binder_duplicated", "binder_deleted",
     ]);
     expect(capture).toHaveBeenCalledWith("page_duplicated", expect.objectContaining({ quantity: 1, page_count: 2, card_count: 1 }));
     expect(capture).toHaveBeenCalledWith("binder_duplicated", expect.objectContaining({ quantity: 1, page_count: 1, card_count: 1 }));
@@ -112,7 +113,7 @@ describe("planner analytics", () => {
     act(() => result.current.clearActivePage());
 
     expect(capture.mock.calls.map(([event]) => event)).toEqual([
-      "card_added", "card_replaced", "card_moved", "card_removed", "page_cleared",
+      "guest_edit_started", "card_added", "card_replaced", "card_moved", "card_removed", "page_cleared",
     ]);
     expect(capture).toHaveBeenCalledWith("card_added", {
       page_layout: "2x2", action_source: "bulk_catalog", card_ids: ["OP01-002", "OP01-003"], quantity: 2, is_bulk: true,
@@ -137,12 +138,12 @@ describe("planner analytics", () => {
       asset: makeAsset("private-filename"),
       rowSpan: 1, colSpan: 2, crop: { x: 0.5, y: 0.5 }, zoom: 1, rotation: 0, flipH: false, fitMode: "contain",
     }));
-    expect(capture).toHaveBeenCalledTimes(3);
+    expect(capture).toHaveBeenCalledTimes(4);
     act(() => result.current.art.confirmCropPlacement());
     act(() => result.current.art.deleteSelectedRegion());
 
     expect(capture.mock.calls.map(([event]) => event)).toEqual([
-      "page_layout_changed", "binder_customized", "page_customized", "michi_art_added", "page_customized",
+      "guest_edit_started", "page_layout_changed", "binder_customized", "page_customized", "michi_art_added", "page_customized",
     ]);
     expect(capture).toHaveBeenCalledWith("page_layout_changed", expect.objectContaining({ quantity: 2, is_bulk: true, previous_page_layout: "3x3" }));
     expect(capture).toHaveBeenCalledWith("binder_customized", expect.objectContaining({ color_source: "preset", preset_color: "#ffffff" }));
@@ -158,9 +159,10 @@ describe("planner analytics", () => {
     const file = { text: async () => JSON.stringify({ layouts: [layout], activeLayoutId: layout.id }) };
     await act(() => result.current.importLayouts({ target: { files: [file] } } as unknown as ChangeEvent<HTMLInputElement>));
     expect(result.current.activeLayout?.name).toBe(layout.name);
-    expect(capture.mock.calls).toEqual([["binders_imported", {
-      import_format: "json", quantity: 1, page_count: 1, card_count: 0, is_bulk: false,
-    }]]);
+    expect(capture.mock.calls).toEqual([
+      ["guest_edit_started", {}],
+      ["binders_imported", { import_format: "json", quantity: 1, page_count: 1, card_count: 0, is_bulk: false }],
+    ]);
   });
 
   it.each(["OP-01", "PRB-01", "OP14-EB04"])("preserves catalog set code %s in filter and card placement events", async (setCode) => {
@@ -179,6 +181,7 @@ describe("planner analytics", () => {
 
     expect(capture.mock.calls).toEqual([
       ["filter_applied", expect.objectContaining({ filter_value: setCode })],
+      ["guest_edit_started", {}],
       ["card_added", expect.objectContaining({ card_set: setCode })],
     ]);
   });

@@ -14,10 +14,23 @@ const plannerProperties = [
   "preset_color", "row_span", "column_span", "fit_mode", "export_format", "export_scope",
   "export_status", "import_format",
 ];
+const accountProperties: Record<string, readonly (string | boolean)[]> = {
+  auth_intent: ["signup", "login"],
+  auth_method: ["email", "google", "unknown"],
+  entry_point: ["guest_banner", "login_page"],
+  failure_stage: ["validation", "request", "network"],
+  question: ["source", "intent"],
+  option: ["google_search", "tiktok", "instagram", "twitter", "other", "collection", "binders", "ranked_matchups"],
+  onboarding_action: ["continue", "skip"],
+  onboarding_source: ["google_search", "tiktok", "instagram", "twitter", "other"],
+  onboarding_intent: ["collection", "binders", "ranked_matchups"],
+  skip_saved: [true, false],
+};
 const campaignProperties = ["utm_source", "utm_medium", "utm_campaign", "utm_content"];
 
 function routePath(path: unknown) {
-  return path === "/" || path === "/privacy" || path === "/terms" ? path : "/other";
+  return path === "/" || path === "/privacy" || path === "/terms" || path === "/signup" || path === "/login"
+    || path === "/auth/confirm" ? path : "/other";
 }
 
 function cleanUrl(value: unknown, originOnly = false) {
@@ -42,6 +55,14 @@ function sanitizeEvent(event: CaptureResult): CaptureResult | null {
   const allowedProperties = isSdkEvent ? sdkProperties : [...sdkProperties, ...plannerProperties];
   for (const key of allowedProperties) {
     if (incoming[key] !== undefined) properties[key] = incoming[key];
+  }
+  if (!isSdkEvent) {
+    for (const [key, values] of Object.entries(accountProperties)) {
+      if (values.includes(incoming[key])) properties[key] = incoming[key];
+    }
+    if (Number.isSafeInteger(incoming.binder_count) && incoming.binder_count >= 0) {
+      properties.binder_count = incoming.binder_count;
+    }
   }
 
   if (event.event === "$autocapture" && typeof incoming.ui_action === "string") {

@@ -5,6 +5,7 @@ import type { LayoutManager } from "@/hooks/use-layout-manager";
 import { captureAnalytics } from "@/lib/analytics";
 import { canPlaceArtRegion } from "@/lib/art-region-placement";
 import { DEFAULT_ART_TRANSFORM } from "@/lib/art-transform";
+import { MichiArtError } from "@/lib/michi-art";
 import { CropDraft, createId, fileToAsset, getTemplate } from "@/lib/planner";
 import type { ArtRegion, UploadedAsset } from "@/lib/types";
 
@@ -49,8 +50,8 @@ export function useArtPlacement(layout: LayoutManager, setErrorMessage: (value: 
         colSpan: 1,
         fitMode: "fill",
       });
-    } catch {
-      setErrorMessage("Image upload failed. Try another image.");
+    } catch (error) {
+      setErrorMessage(error instanceof MichiArtError ? error.message : "Image upload failed. Try another image.");
     } finally {
       event.target.value = "";
     }

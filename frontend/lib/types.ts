@@ -65,6 +65,7 @@ export type UploadedAsset = {
   src: string;
   width: number;
   height: number;
+  storageKey?: string;
 };
 
 /**

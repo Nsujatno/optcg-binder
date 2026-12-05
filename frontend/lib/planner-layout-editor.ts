@@ -8,11 +8,10 @@ import {
 } from "@/lib/planner";
 import { resizePageForTemplate } from "@/lib/template-resize";
 
-export function markLayoutsUpdated(layouts: BinderLayout[]) {
-    return layouts.map((layout) => ({
-        ...layout,
-        updatedAt: new Date().toISOString(),
-    }));
+export function markLayoutsUpdated(layouts: BinderLayout[], previousLayouts: BinderLayout[]) {
+    const previous = new Set(previousLayouts);
+    const updatedAt = new Date().toISOString();
+    return layouts.map((layout) => previous.has(layout) ? layout : { ...layout, updatedAt });
 }
 
 export function updateLayoutById(

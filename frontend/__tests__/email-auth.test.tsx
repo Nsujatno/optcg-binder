@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountControl } from "@/components/auth/account-control";
 import { EmailAuthPage } from "@/components/auth/email-auth-page";
+import { setAnalyticsClient } from "@/lib/analytics";
 
 const { replace, signInWithPassword, signInWithOAuth, signUp, onAuthStateChange, signOut, unsubscribe } = vi.hoisted(() => ({
   replace: vi.fn(),
@@ -12,6 +13,7 @@ const { replace, signInWithPassword, signInWithOAuth, signUp, onAuthStateChange,
   signOut: vi.fn(),
   unsubscribe: vi.fn(),
 }));
+const capture = vi.fn();
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 vi.mock("@/lib/supabase/config", () => ({
@@ -21,6 +23,8 @@ vi.mock("@/lib/supabase/config", () => ({
 vi.mock("@/lib/supabase/browser", () => ({
   getSupabaseBrowserClient: () => ({ auth: { signInWithPassword, signInWithOAuth, signUp, onAuthStateChange, signOut } }),
 }));
+
+beforeEach(() => setAnalyticsClient({ capture }));
 
 afterEach(() => {
   cleanup();
@@ -57,7 +61,7 @@ describe("Email auth pages", () => {
   });
 
   it("accepts a six character password and points confirmation back to the signup origin", async () => {
-    signUp.mockResolvedValue({ data: { session: null }, error: null });
+    signUp.mockResolvedValue({ data: { session: null, user: { identities: [{}] } }, error: null });
     render(<EmailAuthPage mode="signup" />);
 
     submitCredentials("123456");
@@ -70,6 +74,20 @@ describe("Email auth pages", () => {
     });
     expect(screen.getByLabelText<HTMLInputElement>("Password").value).toBe("");
     expect(replace).not.toHaveBeenCalled();
+    expect(capture.mock.calls).toEqual([
+      ["auth_flow_started", { auth_intent: "signup" }],
+      ["auth_submitted", { auth_intent: "signup", auth_method: "email" }],
+      ["signup_confirmation_requested", { auth_intent: "signup", auth_method: "email" }],
+    ]);
+  });
+
+  it("keeps the signup response private without counting an existing account as a confirmation request", async () => {
+    signUp.mockResolvedValue({ data: { session: null, user: { identities: [] } }, error: null });
+    render(<EmailAuthPage mode="signup" />);
+    submitCredentials("123456");
+
+    await screen.findByText("Check your inbox for the link to confirm your email.");
+    expect(capture.mock.calls.some(([event]) => event === "signup_confirmation_requested")).toBe(false);
   });
 
   it("opens the binder after signing in", async () => {

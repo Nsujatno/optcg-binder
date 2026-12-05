@@ -21,9 +21,19 @@ export default function PrivacyPage() {
         <section className="space-y-2">
           <h2 className="title-2 text-[#F5F5F5]">Local browser storage</h2>
           <p className="body-6 text-[#A3A3A3]">
-            Your binders, card placements, color swatches, and uploaded Michi art are saved directly
-            in your browser storage. Clearing your browser data removes saved binders unless you
-            export a JSON backup first.
+            Guest binders and their uploaded Michi art are saved in this browser. Clearing your browser
+            data removes guest binders unless you export a JSON backup first. Saved color swatches are
+            also stored in this browser.
+          </p>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="title-2 text-[#F5F5F5]">Account storage</h2>
+          <p className="body-6 text-[#A3A3A3]">
+            When you edit binders while signed in, we save your layouts and uploaded Michi art
+            privately in Supabase so you can open them on other devices. You choose whether to copy
+            existing guest binders into your account. If you answer the optional welcome survey, we
+            save your answers with your account to understand how people find and use the binder.
           </p>
         </section>
 
@@ -38,9 +48,10 @@ export default function PrivacyPage() {
         <section className="space-y-2">
           <h2 className="title-2 text-[#F5F5F5]">Analytics</h2>
           <p className="body-6 text-[#A3A3A3]">
-            This site uses Vercel Analytics and PostHog to measure visits and planner usage.
+            This site uses Vercel Analytics and PostHog to measure visits, planner usage, and signup
+            and onboarding activity, including the survey options people choose.
             PostHog stores a random identifier in your browser to recognize return visits.
-            PostHog events exclude binder names, search text, and uploaded images.
+            PostHog events exclude email addresses, passwords, binder names, search text, and uploaded images.
           </p>
         </section>
       </article>

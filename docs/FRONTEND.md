@@ -12,6 +12,33 @@ Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `fr
 
 For a `localhost` confirmation URL, open the email on the computer running Next.js. Supabase's default confirmation link also works when opened in the same browser and origin that submitted signup, since it uses the browser's code verifier.
 
+### Test Supabase changes before merging
+
+Docker Desktop runs the local Supabase services. The frontend still runs through Next.js. A fresh local stack applies the SQL migrations from your current checkout.
+
+1. Open Docker Desktop and wait for the engine to start. Then open Git Bash and run:
+
+   ```bash
+   cd /c/Users/natha/one-piece-binder
+   npx supabase start
+   ```
+
+2. If the local stack is already running and you added a migration, run `npx supabase migration up` from the repo root. Run `npx supabase status` and copy the local **Publishable** key.
+
+3. In the same Git Bash window, start the frontend with the local URL and key. These exports apply to this shell and keep the existing `frontend/.env.local` available for your regular setup.
+
+   ```bash
+   export NEXT_PUBLIC_SUPABASE_URL="http://127.0.0.1:54321"
+   export NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="PASTE_LOCAL_KEY_HERE"
+   npm run dev:frontend
+   ```
+
+4. Open [the local binder](http://127.0.0.1:3000) and test the feature you changed. Use a fresh email and password to test onboarding. Local Google sign-in requires separate provider configuration.
+
+For signup and binder changes, check both **Continue** and **Skip** with fresh accounts, then sign back in to verify the survey stays dismissed. Copy a guest binder with a page and artwork into an account. Edit the account copy and reload to verify that the edit saved. Sign out and check that the guest original still has its own pages, cards, and artwork.
+
+Use a deployed preview connected to a Supabase preview branch to test [live PostHog events](ANALYTICS.md#production-verification). Merging to `main` applies the committed migrations to the hosted Supabase project.
+
 ### [frontend/package.json](C:/Users/natha/one-piece-binder/frontend/package.json)
 Declares the Next.js frontend dependencies (`next`, `react`, `@phosphor-icons/react`, `@vercel/analytics`) and scripts. It is the package boundary for the planner UI application.
 

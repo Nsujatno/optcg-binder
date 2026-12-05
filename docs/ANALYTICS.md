@@ -73,9 +73,25 @@ GROUP BY card_id
 ORDER BY placements DESC
 ```
 
+## Signup and onboarding
+
+The [OPTCG Signup and Onboarding dashboard](https://us.posthog.com/project/780008/dashboard/2458660) has guest and email signup funnels, signup attempts by method, email confirmation activity, onboarding outcomes and answers, and guest binder copies.
+
+| Activity | Events and counting rules |
+| --- | --- |
+| Guest editor | `guest_editor_opened` fires when the signed-out editor opens. `guest_edit_started` fires on its first accepted edit. `signup_cta_clicked` distinguishes the guest banner from the link on the sign-in page. |
+| Signup and sign-in | `auth_flow_started`, `auth_submitted`, and `auth_failed` record opening, attempting, and failing the flow. Filter by `auth_intent` and, for attempts, `auth_method`. `account_signed_in` records successful password sign-in. |
+| Confirmation | `signup_confirmation_requested` records an accepted email signup that requires confirmation. The callback records `auth_callback_opened` and either `auth_callback_completed` or `auth_callback_failed`. These events measure link use and verification. Inbox delivery is outside the app's visibility. |
+| Account activation | `account_creation_completed` fires when a new account first opens the signed-in planner with analytics available. Supabase claims that milestone once per new account. |
+| Survey | `onboarding_started` measures displays. `onboarding_selection_clicked` counts each click, including clicks on the already selected option. `onboarding_submit_clicked` records the attempted action. `onboarding_completed` stores the final `onboarding_source` and `onboarding_intent`. `onboarding_skipped` records dismissal, with `skip_saved` indicating whether the choice persisted. `onboarding_save_failed` counts unsuccessful saves. |
+| Guest binder copies | `guest_import_shown`, `guest_import_started`, `guest_import_completed`, `guest_import_failed`, and `guest_import_deferred` report the number of affected binders as `binder_count`. |
+
+The callback uses a short-lived cookie with the browser's anonymous PostHog identifiers to connect same-browser steps. Links opened elsewhere still contribute to confirmation totals. Callback payloads contain status labels and anonymous identifiers. Auth form values, credentials, confirmation tokens, and Supabase account IDs stay out of these events.
+
 ## Production verification
 
 1. Open the deployed site with a fresh browser profile on a desktop viewport. Use a public test campaign label such as `utm_source=analytics_check`. Look for one `$pageview` on `/`, one per route change to Privacy or Terms, and a `$pageleave` when leaving the site. Confirm the distinct ID stays the same across visits from the same browser.
 2. Create a binder, add a page, add two cards together, replace one, and choose a PNG download. In PostHog's activity feed, look for the matching success events. Confirm `card_added` has `quantity: 2`, replacement uses `card_replaced`, and a binder export reports both its PNG count and binder count. Reload the saved binder and check that no new creation events appear.
 3. Inspect an autocaptured control for `ui_action`. In the event payload, check that a test binder name, card search text, uploaded filename, and unrelated URL parameters are absent. Confirm the test campaign and referrer domain are present when supplied and `$process_person_profile` is `false`.
-4. Use the activity feed to confirm the deployed events reached the intended project. Local tests exercise capture with an offline SDK transport and cannot establish production ingestion.
+4. After deploying the account analytics migration, use the guest banner to create a test account. Check the confirmation request, callback, and first activation in the activity feed. Click a survey option twice and continue. Compare the two click events with the single final answer. Sign in again and check that the account remains counted once.
+5. Use the activity feed to confirm the deployed events reached the intended project. Local tests exercise capture with an offline SDK transport and cannot establish production ingestion.
