@@ -10,6 +10,7 @@ import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase/config";
 import styles from "./email-auth-page.module.css";
 
 const minimumPasswordLength = 6;
+const authSubmissionOptions = { transport: "sendBeacon", send_instantly: true } as const;
 
 type AuthMessage = { kind: "error" | "status"; text: string };
 
@@ -47,7 +48,7 @@ export function EmailAuthPage({
     const email = String(fields.get("email") ?? "").trim();
     const password = String(fields.get("password") ?? "");
     const analytics = { auth_intent: mode, auth_method: "email" } as const;
-    captureAnalytics("auth_submitted", analytics);
+    captureAnalytics("auth_submitted", analytics, authSubmissionOptions);
 
     if (isSignup && password.length < minimumPasswordLength) {
       captureAnalytics("auth_failed", { ...analytics, failure_stage: "validation" });
@@ -108,7 +109,7 @@ export function EmailAuthPage({
     setMessage(null);
     const errorText = "We couldn’t start Google sign-in. Try again in a moment.";
     const analytics = { auth_intent: mode, auth_method: "google" } as const;
-    captureAnalytics("auth_submitted", analytics);
+    captureAnalytics("auth_submitted", analytics, authSubmissionOptions);
 
     try {
       rememberAuthAnalytics("google", mode);

@@ -76,7 +76,7 @@ describe("Email auth pages", () => {
     expect(replace).not.toHaveBeenCalled();
     expect(capture.mock.calls).toEqual([
       ["auth_flow_started", { auth_intent: "signup" }],
-      ["auth_submitted", { auth_intent: "signup", auth_method: "email" }],
+      ["auth_submitted", { auth_intent: "signup", auth_method: "email" }, { transport: "sendBeacon", send_instantly: true }],
       ["signup_confirmation_requested", { auth_intent: "signup", auth_method: "email" }],
     ]);
   });
@@ -122,6 +122,13 @@ describe("Google sign-in", () => {
       provider: "google",
       options: { redirectTo: `${window.location.origin}/auth/confirm` },
     }));
+    expect(capture).toHaveBeenCalledWith(
+      "auth_submitted",
+      { auth_intent: mode, auth_method: "google" },
+      { transport: "sendBeacon", send_instantly: true },
+    );
+    const submission = capture.mock.calls.findIndex(([event]) => event === "auth_submitted");
+    expect(capture.mock.invocationCallOrder[submission]).toBeLessThan(signInWithOAuth.mock.invocationCallOrder[0]);
     expect(signUp).not.toHaveBeenCalled();
     expect(signInWithPassword).not.toHaveBeenCalled();
   });

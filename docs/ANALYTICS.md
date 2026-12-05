@@ -77,10 +77,12 @@ ORDER BY placements DESC
 
 The [OPTCG Signup and Onboarding dashboard](https://us.posthog.com/project/780008/dashboard/2458660) has guest and email signup funnels, signup attempts by method, email confirmation activity, onboarding outcomes and answers, and guest binder copies.
 
+The guest funnel follows the guest editor, banner click, signup page, and account activation in the same browser. It includes both email and Google signups. The signup attempts chart measures form submissions separately.
+
 | Activity | Events and counting rules |
 | --- | --- |
 | Guest editor | `guest_editor_opened` fires when the signed-out editor opens. `guest_edit_started` fires on its first accepted edit. `signup_cta_clicked` distinguishes the guest banner from the link on the sign-in page. |
-| Signup and sign-in | `auth_flow_started`, `auth_submitted`, and `auth_failed` record opening, attempting, and failing the flow. Filter by `auth_intent` and, for attempts, `auth_method`. `account_signed_in` records successful password sign-in. |
+| Signup and sign-in | `auth_flow_started`, `auth_submitted`, and `auth_failed` record opening, attempting, and failing the flow. The SDK sends `auth_submitted` immediately so it can reach PostHog during an OAuth redirect. Filter by `auth_intent` and, for attempts, `auth_method`. `account_signed_in` records successful password sign-in. |
 | Confirmation | `signup_confirmation_requested` records an accepted email signup that requires confirmation. The callback records `auth_callback_opened` and either `auth_callback_completed` or `auth_callback_failed`. These events measure link use and verification. Inbox delivery is outside the app's visibility. |
 | Account activation | `account_creation_completed` fires when a new account first opens the signed-in planner with analytics available. Supabase claims that milestone once per new account. |
 | Survey | `onboarding_started` measures displays. `onboarding_selection_clicked` counts each click, including clicks on the already selected option. `onboarding_submit_clicked` records the attempted action. `onboarding_completed` stores the final `onboarding_source` and `onboarding_intent`. `onboarding_skipped` records dismissal, with `skip_saved` indicating whether the choice persisted. `onboarding_save_failed` counts unsuccessful saves. |

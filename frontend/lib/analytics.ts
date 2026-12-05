@@ -1,4 +1,4 @@
-import type { PostHog } from "posthog-js";
+import type { CaptureOptions, PostHog } from "posthog-js";
 import type { BinderTemplateId, CardRecord, FitMode } from "@/lib/types";
 
 type Amount = { quantity: number; is_bulk: boolean };
@@ -91,9 +91,11 @@ export function analyticsBrowserContext() {
 export function captureAnalytics<Event extends keyof AnalyticsEvents>(
   event: Event,
   properties: AnalyticsEvents[Event],
+  options?: CaptureOptions,
 ) {
   try {
-    client?.capture(event, properties);
+    if (options) client?.capture(event, properties, options);
+    else client?.capture(event, properties);
   } catch {
     // Analytics is best effort. The planner action has already succeeded.
   }
